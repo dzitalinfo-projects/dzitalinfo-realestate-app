@@ -143,8 +143,7 @@ class _MasterDataPageState extends State<MasterDataPage> {
                                       child: Icon(Icons.person, color: color),
                                     ),
                                     title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    subtitle: Text("Mobile: $mobile
-Email: $email"),
+                                    subtitle: Text("Mobile: $mobile\nEmail: $email"),
                                     isThreeLine: true,
                                     trailing: Chip(
                                       label: Text(role.toUpperCase(), style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
