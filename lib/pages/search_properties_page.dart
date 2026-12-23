@@ -52,16 +52,35 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
     }
   }
 
+  String? _buildImageUrl(Map<String, dynamic> p) {
+    final img1 = (p["image1"] ?? "").toString().trim();
+    if (img1.isNotEmpty) {
+      return img1.startsWith("http") ? img1 : "${AppConfig.baseUrl}/$img1";
+    }
+    if (p["images"] is List && (p["images"] as List).isNotEmpty) {
+      final first = (p["images"] as List).first.toString().trim();
+      if (first.isNotEmpty) {
+        return first.startsWith("http") ? first : "${AppConfig.baseUrl}/$first";
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
     final filtered = _properties.where((p) {
       if (q.isEmpty) return true;
-      final title = (p["title"] ?? p["property_name"] ?? "").toString().toLowerCase();
-      final loc = (p["location"] ?? p["area"] ?? p["city"] ?? "").toString().toLowerCase();
-      final cat = (p["category"] ?? p["type"] ?? "").toString().toLowerCase();
-      final price = (p["price"] ?? p["budget"] ?? "").toString().toLowerCase();
-      return title.contains(q) || loc.contains(q) || cat.contains(q) || price.contains(q);
+      final fields = [
+        p["title"],
+        p["location"],
+        p["area"],
+        p["nearby_location"],
+        p["category"],
+        p["price"],
+        p["status"],
+      ];
+      return fields.any((f) => (f ?? "").toString().toLowerCase().contains(q));
     }).toList();
 
     return AppShell(
@@ -75,7 +94,7 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
               child: TextField(
                 onChanged: (v) => setState(() => _query = v),
                 decoration: const InputDecoration(
-                  hintText: "Search by location, type, or price...",
+                  hintText: "Search by title, location, area, category, or price...",
                   prefixIcon: Icon(Icons.search),
                   border: OutlineInputBorder(),
                   isDense: true,
@@ -86,7 +105,12 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text("Error: $_error"))
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text("Error: $_error", textAlign: TextAlign.center),
+                          ),
+                        )
                       : filtered.isEmpty
                           ? const Center(child: Text("No matching properties found."))
                           : ListView.builder(
@@ -94,37 +118,101 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                               itemCount: filtered.length,
                               itemBuilder: (_, i) {
                                 final p = filtered[i];
-                                final title = (p["title"] ?? p["property_name"] ?? "Property #${p["id"] ?? i + 1}").toString();
-                                final location = (p["location"] ?? p["area"] ?? p["city"] ?? "-").toString();
-                                final price = (p["price"] ?? p["budget"] ?? "N/A").toString();
-                                final category = (p["category"] ?? p["type"] ?? "Real Estate").toString();
+                                final title = (p["title"] ?? "Property #${p["id"] ?? i + 1}").toString();
+                                final location = (p["location"] ?? "-").toString();
+                                final area = (p["area"] ?? "").toString();
+                                final nearby = (p["nearby_location"] ?? "").toString();
+                                final price = (p["price"] ?? "0").toString();
+                                final category = (p["category"] ?? "Real Estate").toString();
+                                final units = "${p["total_units"] ?? ""} ${p["units_of_measure"] ?? ""}".trim();
+                                final status = (p["status"] ?? "pending").toString();
+                                final imageUrl = _buildImageUrl(p);
+
+                                final isPending = status.toLowerCase() == "pending";
+                                final statusColor = isPending ? const Color(0xFFD97706) : const Color(0xFF0D9488);
+
                                 return Card(
                                   margin: const EdgeInsets.only(bottom: 12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (imageUrl != null)
+                                        Image.network(
+                                          imageUrl,
+                                          height: 150,
+                                          width: double.infinity,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                        ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(14),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Expanded(
-                                              child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    title,
+                                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                                  ),
+                                                ),
+                                                Text(
+                                                  "₹ $price",
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF0D9488),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            Text("₹ $price", style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0D9488))),
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                const Icon(Icons.location_on, size: 15, color: Colors.grey),
+                                                const SizedBox(width: 4),
+                                                Expanded(
+                                                  child: Text(
+                                                    area.isNotEmpty ? "$area, $location" : location,
+                                                    style: const TextStyle(color: Colors.black54, fontSize: 13),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (nearby.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text("Nearby: $nearby", style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                            ],
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  units.isNotEmpty ? "$category • $units" : category,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFF1E3A8A),
+                                                  ),
+                                                ),
+                                                Chip(
+                                                  label: Text(
+                                                    status.toUpperCase(),
+                                                    style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                                  ),
+                                                  backgroundColor: statusColor.withValues(alpha: 0.12),
+                                                  side: BorderSide.none,
+                                                  visualDensity: VisualDensity.compact,
+                                                ),
+                                              ],
+                                            ),
                                           ],
                                         ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.location_on, size: 16, color: Colors.grey),
-                                            const SizedBox(width: 4),
-                                            Expanded(child: Text(location, style: const TextStyle(color: Colors.black54))),
-                                            Text(category, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E3A8A))),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               },
