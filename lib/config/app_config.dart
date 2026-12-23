@@ -1,26 +1,32 @@
 class AppConfig {
-  // Backend API base URL (from your old config/config.ts / config/api.ts)
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'https://YOUR_BACKEND_BASE_URL/api',
-  );
+  // Real backend base URL
+  static const String baseUrl = 'https://kirbilifesciences.com/urban-estates-api';
 
-  // Auth & OTP endpoints
-  static const String sendOtpUrl = '$baseUrl/auth/send-otp';
-  static const String verifyOtpUrl = '$baseUrl/auth/verify-otp';
-  static const String loginUrl = '$baseUrl/auth/login';
-  static const String registerUrl = '$baseUrl/auth/register';
+  // Auth & User endpoints (from urban-estates-api)
+  static const String loginUrl = '$baseUrl/login.php';
+  static const String adminLoginUrl = '$baseUrl/admin_login.php';
+  static const String registerUrl = '$baseUrl/register_customers.php';
+  static const String masterDataUrl = '$baseUrl/users.php';
+
+  // SMS OTP endpoints (add send_otp.php / verify_otp.php on your server if not inside login.php)
+  static const String sendOtpUrl = '$baseUrl/login.php';
+  static const String verifyOtpUrl = '$baseUrl/login.php';
 
   // Real Estate data endpoints
-  static const String masterDataUrl = '$baseUrl/users';
-  static const String searchPropertiesUrl = '$baseUrl/properties/search';
-  static const String myPropertiesUrl = '$baseUrl/properties/my';
-  static const String addPropertyUrl = '$baseUrl/properties';
-  static const String myLeadsUrl = '$baseUrl/leads';
-  static const String myEarningsUrl = '$baseUrl/earnings';
+  static const String searchPropertiesUrl = '$baseUrl/get_properties.php';
+  static const String myPropertiesUrl = '$baseUrl/get_user_properties.php';
+  static const String addPropertyUrl = '$baseUrl/upload_property.php';
+  static const String propertiesUrl = '$baseUrl/properties.php';
+  static const String myLeadsUrl = '$baseUrl/get_users_enquiry.php';
+  static const String enquiryUrl = '$baseUrl/enquiry.php';
+  static const String myEarningsUrl = '$baseUrl/customer_commissions.php';
+  static const String paymentsUrl = '$baseUrl/payments.php';
+  static const String visitsUrl = '$baseUrl/visits.php';
+  static const String locationsUrl = '$baseUrl/locations.php';
+  static const String categoriesUrl = '$baseUrl/categories.php';
 
-  // SMS OTP settings (for 2Factor / MSG91 / Twilio / custom backend)
-  static const String smsProvider = 'backend'; // 'backend' | 'msg91' | '2factor'
+  // OTP settings
+  static const String smsProvider = 'backend';
   static const int otpLength = 6;
   static const int otpTimeoutSeconds = 60;
 }
