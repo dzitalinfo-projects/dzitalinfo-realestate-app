@@ -35,7 +35,13 @@ class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.title, required this.body});
 
   static const _tabs = ["/dashboard", "/search-properties", "/my-properties", "/my-leads"];
-
+    void _go(BuildContext context, String route) {
+    if (route == "/dashboard") {
+      Navigator.pushNamedAndRemoveUntil(context, route, (r) => false);
+    } else {
+      Navigator.pushNamed(context, route);
+    }
+  }
   ThemeData _theme() {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     return ThemeData(
@@ -68,9 +74,9 @@ class AppShell extends StatelessWidget {
       onTap: () {
         Navigator.pop(context);
         if (page != null) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => page));
+          Navigator.push(context, MaterialPageRoute(builder: (_) => page));
         } else if (!selected) {
-          Navigator.pushReplacementNamed(context, route!);
+            _go(context, route!);
         }
       },
     );
@@ -113,12 +119,13 @@ class AppShell extends StatelessWidget {
           centerTitle: true,
           backgroundColor: navy,
           foregroundColor: Colors.white,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: "Logout",
-              onPressed: () => Navigator.pushReplacementNamed(context, "/login"),
-            ),
+                    actions: [
+            if (Navigator.canPop(context))
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: "Back",
+                onPressed: () => Navigator.pop(context),
+              ),
           ],
         ),
         drawer: Drawer(
@@ -155,6 +162,11 @@ class AppShell extends StatelessWidget {
                   _item(context, Icons.people, "My Leads", route: "/my-leads"),
                   _item(context, Icons.account_balance_wallet, "My Earnings", route: "/my-earnings"),
                   _item(context, Icons.person, "My Profile", route: "/profile"),
+                                    ListTile(
+                    leading: const Icon(Icons.logout, color: navy),
+                    title: const Text("Logout"),
+                    onTap: () => Navigator.pushNamedAndRemoveUntil(context, "/login", (r) => false),
+                  ),
                 ],
               );
             },
@@ -172,7 +184,7 @@ class AppShell extends StatelessWidget {
               if (i == 4) {
                 Scaffold.of(ctx).openDrawer();
               } else if (i != index) {
-                Navigator.pushReplacementNamed(context, _tabs[i]);
+                  _go(ctx, _tabs[i]);
               }
             },
             items: const [
