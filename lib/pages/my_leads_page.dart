@@ -175,7 +175,16 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
           child: Text(name.isEmpty ? "?" : name[0].toUpperCase()),
         ),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, color: _navy)),
-        subtitle: Text("${_safeText(p["location"], "-")}\n${r["remarks"]}", maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_safeText(p["title"], "Property"), style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87)),
+            Text(_safeText(p["category"], "-"), style: const TextStyle(color: _teal, fontWeight: FontWeight.w600)),
+            Text(_safeText(p["location"], "-")),
+            Text("${r["remarks"]}", maxLines: 2, overflow: TextOverflow.ellipsis),
+          ],
+        ),
         isThreeLine: true,
         trailing: hasPhone
             ? Row(
