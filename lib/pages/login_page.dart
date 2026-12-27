@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +21,25 @@ class _LoginPageState extends State<LoginPage> {
   bool _otpSent = false;
   bool _loading = false;
   String? _status;
+  Timer? _timer;
+  int _wait = 0;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _phoneController.dispose();
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    setState(() => _wait = 30);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_wait <= 1) t.cancel();
+      setState(() => _wait--);
+    });
+  }
 
   void _blocked(bool pending) {
     showDialog(
@@ -69,8 +89,10 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
       setState(() {
         _otpSent = true;
+        _otpController.clear();
         _status = 'OTP sent to $phone';
       });
+      _startTimer();
     } catch (e) {
       if (mounted) setState(() => _status = 'Failed to send OTP: $e');
     } finally {
@@ -113,7 +135,7 @@ class _LoginPageState extends State<LoginPage> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-                        Image.asset(
+            Image.asset(
               'login_header.jpg',
               width: double.infinity,
               height: 320,
@@ -159,14 +181,24 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
-                  if (_otpSent)
+                  if (_otpSent) ...[
                     TextButton(
-                      onPressed: () => setState(() {
-                        _otpSent = false;
-                        _otpController.clear();
-                      }),
+                      onPressed: _loading || _wait > 0 ? null : _sendOtp,
+                      child: Text(_wait > 0 ? 'Resend OTP in $_wait sec' : 'Resend OTP'),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        _timer?.cancel();
+                        setState(() {
+                          _otpSent = false;
+                          _wait = 0;
+                          _status = null;
+                          _otpController.clear();
+                        });
+                      },
                       child: const Text('Change Mobile Number'),
                     ),
+                  ],
                   const SizedBox(height: 10),
                   Wrap(
                     alignment: WrapAlignment.center,
