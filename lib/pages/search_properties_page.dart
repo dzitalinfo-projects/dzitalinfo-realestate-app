@@ -217,6 +217,8 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(_price(p["price"]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
+                                        Text("${p["title"] ?? "Property"}", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text("${p["category"] ?? ""}", style: const TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w600)),
                     _row(Icons.location_on, place),
                     Row(
                       children: [
