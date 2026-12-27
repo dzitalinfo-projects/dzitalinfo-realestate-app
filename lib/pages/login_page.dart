@@ -135,11 +135,16 @@ class _LoginPageState extends State<LoginPage> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            Image.asset(
-              'login_header.jpg',
-              width: double.infinity,
-              height: 320,
-              fit: BoxFit.cover,
+            Container(
+              color: _navy,
+              padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
+              child: Image.asset(
+                'login_header.jpg',
+                width: double.infinity,
+                height: 400,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(24),
@@ -182,9 +187,20 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   if (_otpSent) ...[
-                    TextButton(
-                      onPressed: _loading || _wait > 0 ? null : _sendOtp,
-                      child: Text(_wait > 0 ? 'Resend OTP in $_wait sec' : 'Resend OTP'),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _navy,
+                          side: const BorderSide(color: _navy, width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: _loading || _wait > 0 ? null : _sendOtp,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(_wait > 0 ? 'Resend OTP ($_wait)' : 'Resend OTP'),
+                      ),
                     ),
                     TextButton(
                       onPressed: () {
