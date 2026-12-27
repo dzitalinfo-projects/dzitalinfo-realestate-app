@@ -148,7 +148,24 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                   onPressed: saving
                       ? null
                       : () async {
-                          final xfile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+                          final xfile = await picker.pickImage(source: await showDialog<ImageSource>(
+  context: context,
+  builder: (ctx) => SimpleDialog(
+    title: const Text("Add Photo"),
+    children: [
+      ListTile(
+        leading: const Icon(Icons.photo_camera),
+        title: const Text("Camera"),
+        onTap: () => Navigator.pop(ctx, ImageSource.camera),
+      ),
+      ListTile(
+        leading: const Icon(Icons.photo_library),
+        title: const Text("Gallery"),
+        onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+      ),
+    ],
+  ),
+) ?? ImageSource.gallery, imageQuality: 80);
                           if (xfile != null) {
                             setSheetState(() => pickedImage = File(xfile.path));
                           }
