@@ -18,7 +18,8 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   bool _loading = true;
   bool _admin = false;
-  int _properties = 0;
+  int _allProperties = 0;
+  int _myProperties = 0;
   int _leads = 0;
   List _sales = [];
   List _users = [];
@@ -62,7 +63,8 @@ class _DashboardPageState extends State<DashboardPage> {
     if (!mounted) return;
     setState(() {
       _admin = admin;
-      _properties = admin ? properties.length : myIds.length;
+      _allProperties = properties.length;
+      _myProperties = myIds.length;
       _leads = leads.length;
       _sales = admin ? results[2] : [];
       _users = admin ? results[3] : [];
@@ -70,7 +72,10 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
-  void _go(String route) => Navigator.pushReplacementNamed(context, route);
+  Future<void> _go(String route) async {
+    await Navigator.pushNamed(context, route);
+    if (mounted) _load();
+  }
 
   Widget _stat(IconData icon, String value, String label, VoidCallback onTap) {
     return Expanded(
@@ -78,12 +83,12 @@ class _DashboardPageState extends State<DashboardPage> {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
             child: Column(
               children: [
                 Icon(icon, color: _navy, size: 30),
                 Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _navy)),
-                Text(label, style: const TextStyle(fontSize: 12)),
+                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
               ],
             ),
           ),
@@ -172,14 +177,19 @@ class _DashboardPageState extends State<DashboardPage> {
               child: ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
-                  Row(
-                    children: [
-                      _stat(Icons.home, "$_properties", "Properties", () => _go(_admin ? "/search-properties" : "/my-properties")),
-                      _stat(Icons.people, "$_leads", "Leads", () => _go("/my-leads")),
-                      if (_admin)
-                        _stat(Icons.handshake, "${_sales.length}", "Sales",
-                            () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const SalesPage()))),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _stat(Icons.search, "$_allProperties", "Search\nProperties", () => _go("/search-properties")),
+                        if (!_admin)
+                          _stat(Icons.home, "$_myProperties", "My\nProperties", () => _go("/my-properties")),
+                        _stat(Icons.people, "$_leads", "Leads", () => _go("/my-leads")),
+                        if (_admin)
+                          _stat(Icons.handshake, "${_sales.length}", "Sales",
+                              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesPage()))),
+                      ],
+                    ),
                   ),
                   if (_admin) ...[
                     _heading("Sales Overview"),
@@ -189,7 +199,6 @@ class _DashboardPageState extends State<DashboardPage> {
                   Row(
                     children: [
                       _action(Icons.add_home, "Add\nProperty", "/my-properties"),
-                      _action(Icons.event, "Schedule\nVisit", "/search-properties"),
                       _action(Icons.people, "My\nLeads", "/my-leads"),
                       _action(Icons.bar_chart, "Earnings", "/my-earnings"),
                     ],
