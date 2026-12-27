@@ -94,7 +94,7 @@ class AppShell extends StatelessWidget {
         _item(context, Icons.receipt_long, "Payments/Receipts", page: const PaymentsPage(), indent: 32),
         _item(context, Icons.point_of_sale, "Sales", page: const SalesPage(), indent: 32),
         _item(context, Icons.business, "Company Details", page: const CompanyDetailsPage(), indent: 32),
-        _item(context, Icons.info_outline, "About", page: const AboutAppPage(), indent: 32),
+       
       ],
     );
   }
