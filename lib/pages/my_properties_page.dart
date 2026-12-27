@@ -108,126 +108,150 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
 
     final picker = ImagePicker();
 
+    Future<void> pickImage(StateSetter setSheetState) async {
+      final source = await showDialog<ImageSource>(
+        context: context,
+        builder: (d) => SimpleDialog(
+          title: const Text("Add Photo"),
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text("Camera"),
+              onTap: () => Navigator.pop(d, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text("Gallery"),
+              onTap: () => Navigator.pop(d, ImageSource.gallery),
+            ),
+          ],
+        ),
+      );
+      if (source == null) return;
+      final xfile = await picker.pickImage(source: source, imageQuality: 80);
+      if (xfile != null) {
+        setSheetState(() => pickedImage = File(xfile.path));
+      }
+    }
+
+    Future<void> save(BuildContext ctx, StateSetter setSheetState) async {
+      final missing = [titleCtrl, locationCtrl, areaCtrl, nearbyCtrl, sizeCtrl, priceCtrl, descCtrl].any((c) => c.text.trim().isEmpty);
+      if (missing || pickedImage == null) {
+        showDialog(context: ctx, builder: (_) => const AlertDialog(content: Text("All fields and image required")));
+        return;
+      }
+      setSheetState(() => saving = true);
+      try {
+        final uri = Uri.parse(AppConfig.addPropertyUrl);
+        final req = http.MultipartRequest("POST", uri)
+          ..fields["title"] = titleCtrl.text.trim()
+          ..fields["type"] = category
+          ..fields["address"] = locationCtrl.text.trim()
+          ..fields["location"] = areaCtrl.text.trim()
+          ..fields["nearby_location"] = nearbyCtrl.text.trim()
+          ..fields["size"] = sizeCtrl.text.trim()
+          ..fields["price"] = priceCtrl.text.trim()
+          ..fields["description"] = descCtrl.text.trim()
+          ..fields["uploaded_by"] = _username.isNotEmpty ? _username : _mobile;
+
+        req.files.add(await http.MultipartFile.fromPath("image1", pickedImage!.path));
+
+        final streamed = await req.send();
+        final body = await streamed.stream.bytesToString();
+        final decoded = jsonDecode(body);
+
+        if (streamed.statusCode >= 200 && streamed.statusCode < 300 && (decoded is! Map || decoded["status"] != false)) {
+          if (!ctx.mounted) return;
+          Navigator.pop(ctx);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Property saved!")));
+          _loadMyProperties();
+        } else {
+          throw Exception(decoded is Map ? (decoded["message"] ?? body) : body);
+        }
+      } catch (e) {
+        if (!ctx.mounted) return;
+        showDialog(context: ctx, builder: (_) => AlertDialog(content: Text("Failed: $e")));
+      } finally {
+        if (ctx.mounted) setSheetState(() => saving = false);
+      }
+    }
+
+    Widget field(TextEditingController controller, String label, {TextInputType? type, int lines = 1}) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextField(
+            controller: controller,
+            keyboardType: type,
+            maxLines: lines,
+            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          ),
+        );
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(left: 16, right: 16, top: 20, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text("Add New Property", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _navy)),
-                const SizedBox(height: 12),
-                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: "Property Title", border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: locationCtrl, decoration: const InputDecoration(labelText: "Location (City/District)", border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: areaCtrl, decoration: const InputDecoration(labelText: "Area / Mandal", border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: nearbyCtrl, decoration: const InputDecoration(labelText: "Nearby Location", border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: sizeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Size (sq.ft)", border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Price", border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: category,
-                  decoration: const InputDecoration(labelText: "Category", border: OutlineInputBorder()),
-                  items: const ["Plots", "Apartments", "Villas", "Independent House", "Commercial"]
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) => setSheetState(() => category = v ?? "Plots"),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: "Description", border: OutlineInputBorder())),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final xfile = await picker.pickImage(source: await showDialog<ImageSource>(
-  context: context,
-  builder: (ctx) => SimpleDialog(
-    title: const Text("Add Photo"),
-    children: [
-      ListTile(
-        leading: const Icon(Icons.photo_camera),
-        title: const Text("Camera"),
-        onTap: () => Navigator.pop(ctx, ImageSource.camera),
-      ),
-      ListTile(
-        leading: const Icon(Icons.photo_library),
-        title: const Text("Gallery"),
-        onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-      ),
-    ],
-  ),
-) ?? ImageSource.gallery, imageQuality: 80);
-                          if (xfile != null) {
-                            setSheetState(() => pickedImage = File(xfile.path));
-                          }
-                        },
-                  icon: const Icon(Icons.photo_library),
-                  label: Text(pickedImage == null ? "Pick Property Image" : "Change Image"),
-                ),
-                if (pickedImage != null) ...[
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.file(pickedImage!, height: 140, fit: BoxFit.cover),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text("Add New Property", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _navy)),
+                      const SizedBox(height: 10),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: _navy, foregroundColor: Colors.white),
+                        onPressed: saving ? null : () => save(ctx, setSheetState),
+                        child: Text(saving ? "Saving..." : "Save Property"),
+                      ),
+                    ],
                   ),
-                ],
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: _navy, foregroundColor: Colors.white),
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final missing = [titleCtrl, locationCtrl, areaCtrl, nearbyCtrl, sizeCtrl, priceCtrl, descCtrl]
-                              .any((c) => c.text.trim().isEmpty);
-                          if (missing || pickedImage == null) {
-                            showDialog(context: ctx, builder: (_) => const AlertDialog(content: Text("All fields and image required")));
-                            return;
-                          }
-                          setSheetState(() => saving = true);
-                          try {
-                            final uri = Uri.parse(AppConfig.addPropertyUrl);
-                            final req = http.MultipartRequest("POST", uri)
-                              ..fields["title"] = titleCtrl.text.trim()
-                              ..fields["type"] = category
-                              ..fields["address"] = locationCtrl.text.trim()
-                              ..fields["location"] = areaCtrl.text.trim()
-                              ..fields["nearby_location"] = nearbyCtrl.text.trim()
-                              ..fields["size"] = sizeCtrl.text.trim()
-                              ..fields["price"] = priceCtrl.text.trim()
-                              ..fields["description"] = descCtrl.text.trim()
-                              ..fields["uploaded_by"] = _username.isNotEmpty ? _username : _mobile;
-
-                            req.files.add(await http.MultipartFile.fromPath("image1", pickedImage!.path));
-
-                            final streamed = await req.send();
-                            final body = await streamed.stream.bytesToString();
-                            final decoded = jsonDecode(body);
-
-                            if (streamed.statusCode >= 200 && streamed.statusCode < 300 && (decoded is! Map || decoded["status"] != false)) {
-                              if (!ctx.mounted) return;
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Property saved!")));
-                              _loadMyProperties();
-                            } else {
-                              throw Exception(decoded is Map ? (decoded["message"] ?? body) : body);
-                            }
-                          } catch (e) {
-                            if (!ctx.mounted) return;
-                            showDialog(context: ctx, builder: (_) => AlertDialog(content: Text("Failed: $e")));
-                          } finally {
-                            if (ctx.mounted) setSheetState(() => saving = false);
-                          }
-                        },
-                  child: Text(saving ? "Saving..." : "Save Property"),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        field(titleCtrl, "Property Title"),
+                        field(locationCtrl, "Location (City/District)"),
+                        field(areaCtrl, "Area / Mandal"),
+                        field(nearbyCtrl, "Nearby Location"),
+                        field(sizeCtrl, "Size (sq.ft)", type: TextInputType.number),
+                        field(priceCtrl, "Price", type: TextInputType.number),
+                        DropdownButtonFormField<String>(
+                          value: category,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: "Category", border: OutlineInputBorder()),
+                          items: const ["Plots", "Apartments", "Villas", "Independent House", "Commercial"]
+                              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                              .toList(),
+                          onChanged: (v) => setSheetState(() => category = v ?? "Plots"),
+                        ),
+                        const SizedBox(height: 10),
+                        field(descCtrl, "Description", lines: 2),
+                        OutlinedButton.icon(
+                          onPressed: saving ? null : () => pickImage(setSheetState),
+                          icon: const Icon(Icons.photo_camera),
+                          label: Text(pickedImage == null ? "Pick Property Image" : "Change Image"),
+                        ),
+                        if (pickedImage != null) ...[
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(pickedImage!, height: 140, fit: BoxFit.cover),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
