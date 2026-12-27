@@ -315,6 +315,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                       ),
                       Text(_priceText(p["price"]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
                       Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                     Text("${p["category"] ?? ""}", style: const TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w700)),
                       if (place.isNotEmpty)
                         Row(
                           children: [
