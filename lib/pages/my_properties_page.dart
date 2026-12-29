@@ -103,6 +103,8 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     final nearbyCtrl = TextEditingController();
     final sizeCtrl = TextEditingController();
     String category = "Plots";
+        String bhk = "";
+    String propertyStatus = "Available";
     File? pickedImage;
     bool saving = false;
 
@@ -152,6 +154,8 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
           ..fields["size"] = sizeCtrl.text.trim()
           ..fields["price"] = priceCtrl.text.trim()
           ..fields["description"] = descCtrl.text.trim()
+          ..fields["bhk"] = category == "Plots" ? "" : bhk
+          ..fields["property_status"] = propertyStatus
           ..fields["uploaded_by"] = _username.isNotEmpty ? _username : _mobile;
 
         req.files.add(await http.MultipartFile.fromPath("image1", pickedImage!.path));
@@ -236,6 +240,25 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                           onChanged: (v) => setSheetState(() => category = v ?? "Plots"),
                         ),
                         const SizedBox(height: 10),
+                                                for (final d in [
+                          ("BHK", bhk, ["", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"]),
+                          ("Property status", propertyStatus, ["Available", "Booked", "Sold"]),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: DropdownButtonFormField<String>(
+                              value: d.$2,
+                              decoration: InputDecoration(labelText: d.$1, border: const OutlineInputBorder()),
+                              items: [for (final o in d.$3) DropdownMenuItem(value: o, child: Text(o.isEmpty ? "None" : o))],
+                              onChanged: (v) => setSheetState(() {
+                                if (d.$1 == "BHK") {
+                                  bhk = v ?? "";
+                                } else {
+                                  propertyStatus = v ?? "Available";
+                                }
+                              }),
+                            ),
+                          ),
                         field(descCtrl, "Description", lines: 2),
                         OutlinedButton.icon(
                           onPressed: saving ? null : () => pickImage(setSheetState),

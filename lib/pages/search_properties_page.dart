@@ -66,6 +66,10 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
   String? _error;
   String _query = "";
   String _category = "All";
+  String _city = "All";
+  String _area = "All";
+  String _status = "All";
+  String _bhk = "All";
   RangeValues _range = const RangeValues(0, _maxPrice);
   List<Map<String, dynamic>> _properties = [];
 
@@ -110,7 +114,24 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
     if (img.isEmpty) return null;
     return img.startsWith("http") ? img : "${AppConfig.baseUrl}/$img";
   }
+    String _field(Map<String, dynamic> p, String key, [String fallback = ""]) {
+    final s = (p[key] ?? "").toString().trim();
+    return s.isEmpty ? fallback : s;
+  }
 
+  Widget _filterRow(String label, String value, Iterable<String> options, ValueChanged<String> onChanged) {
+    final items = {"All", ...options.where((o) => o.isNotEmpty), value};
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: _navy))),
+        DropdownButton<String>(
+          value: value,
+          items: [for (final o in items) DropdownMenuItem(value: o, child: Text(o))],
+          onChanged: (v) => setState(() => onChanged(v ?? "All")),
+        ),
+      ],
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
@@ -119,6 +140,10 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
       ...{for (final p in _properties) (p["category"] ?? "").toString().trim()}.where((c) => c.isNotEmpty),
     ];
     final filtered = _properties.where((p) {
+            if (_city != "All" && _field(p, "location") != _city) return false;
+      if (_area != "All" && _field(p, "area") != _area) return false;
+      if (_status != "All" && _field(p, "property_status", "Available") != _status) return false;
+      if (_bhk != "All" && _field(p, "bhk") != _bhk) return false;
       if (_category != "All" && (p["category"] ?? "").toString().trim() != _category) return false;
       final price = num.tryParse("${p["price"]}".replaceAll(",", ""));
       if (price != null && (price < _range.start || (_range.end < _maxPrice && price > _range.end))) return false;
@@ -166,6 +191,15 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                 ),
               ],
             ),
+                        _filterRow("City", _city, _properties.map((p) => _field(p, "location")), (v) {
+              _city = v;
+              _area = "All";
+            }),
+            _filterRow("Location", _area,
+                _properties.where((p) => _city == "All" || _field(p, "location") == _city).map((p) => _field(p, "area")),
+                (v) => _area = v),
+            _filterRow("Property Status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
+            _filterRow("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
             const SizedBox(height: 8),
             if (_loading)
               const Center(child: CircularProgressIndicator())
