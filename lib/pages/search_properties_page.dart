@@ -10,7 +10,7 @@ import "../widgets/visit_buttons.dart";
 
 const Color _navy = Color(0xFF062B55);
 const Color _teal = Color(0xFF12A8B0);
-const double _maxPrice = 50000000;
+
 
 String _price(dynamic value) {
   final n = num.tryParse("${value ?? ""}".replaceAll(",", ""));
@@ -70,7 +70,7 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
   String _area = "All";
   String _status = "All";
   String _bhk = "All";
-  RangeValues _range = const RangeValues(0, _maxPrice);
+  String _budget = "All";
   List<Map<String, dynamic>> _properties = [];
 
   @override
@@ -119,17 +119,84 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
     return s.isEmpty ? fallback : s;
   }
 
-  Widget _filterRow(String label, String value, Iterable<String> options, ValueChanged<String> onChanged) {
-    final items = {"All", ...options.where((o) => o.isNotEmpty), value};
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: _navy))),
-        DropdownButton<String>(
-          value: value,
-          items: [for (final o in items) DropdownMenuItem(value: o, child: Text(o))],
-          onChanged: (v) => setState(() => onChanged(v ?? "All")),
-        ),
-      ],
+    String _budgetOf(Map<String, dynamic> p) {
+    final n = num.tryParse("${p["price"]}".replaceAll(",", ""));
+    if (n == null) return "";
+    if (n < 2500000) return "Below 25 L";
+    if (n < 5000000) return "25 L - 50 L";
+    if (n < 10000000) return "50 L - 1 Cr";
+    return "Above 1 Cr";
+  }
+
+  void _openFilters() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (_, setSheet) {
+          void update(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          Widget box(String label, String value, Iterable<String> options, ValueChanged<String> onChanged) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputDecorator(
+                decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    isDense: true,
+                    value: value,
+                    items: [
+                      for (final o in <String>{"All", ...options.where((o) => o.isNotEmpty), value})
+                        DropdownMenuItem(value: o, child: Text(o)),
+                    ],
+                    onChanged: (v) => update(() => onChanged(v ?? "All")),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  box("City", _city, _properties.map((p) => _field(p, "location")), (v) {
+                    _city = v;
+                    _area = "All";
+                  }),
+                  box(
+                    "Location",
+                    _area,
+                    _properties.where((p) => _city == "All" || _field(p, "location") == _city).map((p) => _field(p, "area")),
+                    (v) => _area = v,
+                  ),
+                  box("Property type", _category, _properties.map((p) => _field(p, "category")), (v) => _category = v),
+                  box("Property status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
+                  box("Budget", _budget, ["Below 25 L", "25 L - 50 L", "50 L - 1 Cr", "Above 1 Cr"], (v) => _budget = v),
+                  box("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () => update(() {
+                          _city = _area = _category = _status = _budget = _bhk = "All";
+                        }),
+                        child: const Text("Clear all"),
+                      ),
+                      FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text("Done")),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
   @override
@@ -145,8 +212,7 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
       if (_status != "All" && _field(p, "property_status", "Available") != _status) return false;
       if (_bhk != "All" && _field(p, "bhk") != _bhk) return false;
       if (_category != "All" && (p["category"] ?? "").toString().trim() != _category) return false;
-      final price = num.tryParse("${p["price"]}".replaceAll(",", ""));
-      if (price != null && (price < _range.start || (_range.end < _maxPrice && price > _range.end))) return false;
+           if (_budget != "All" && _budgetOf(p) != _budget) return false;
       return q.isEmpty ||
           ["title", "location", "area", "nearby_location", "category"].any((k) => (p[k] ?? "").toString().toLowerCase().contains(q));
     }).toList();
@@ -163,51 +229,20 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
               decoration: InputDecoration(
                 hintText: "Search location...",
                 prefixIcon: const Icon(Icons.search),
+                                suffixIcon: IconButton(
+                  icon: Icon(
+                    Icons.tune,
+                    color: [_city, _area, _category, _status, _budget, _bhk].any((v) => v != "All") ? _teal : _navy,
+                  ),
+                  onPressed: _openFilters,
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              "Price Range: ${_price(_range.start)} - ${_price(_range.end)}${_range.end >= _maxPrice ? "+" : ""}",
-              style: const TextStyle(fontWeight: FontWeight.w700, color: _navy),
-            ),
-            RangeSlider(
-              values: _range,
-              max: _maxPrice,
-              divisions: 100,
-              activeColor: _navy,
-              onChanged: (v) => setState(() => _range = v),
-            ),
-                        ExpansionTile(
-              title: const Text("Filters", style: TextStyle(fontWeight: FontWeight.w700, color: _navy)),
-              leading: const Icon(Icons.tune, color: _navy),
-              tilePadding: EdgeInsets.zero,
-              children: [
-            Row(
-              children: [
-                const Expanded(child: Text("Property Type", style: TextStyle(fontWeight: FontWeight.w700, color: _navy))),
-                DropdownButton<String>(
-                  value: categories.contains(_category) ? _category : "All",
-                  items: [for (final c in categories) DropdownMenuItem(value: c, child: Text(c))],
-                  onChanged: (v) => setState(() => _category = v ?? "All"),
-                ),
-              ],
-            ),
-                        _filterRow("City", _city, _properties.map((p) => _field(p, "location")), (v) {
-              _city = v;
-              _area = "All";
-            }),
-            _filterRow("Location", _area,
-                _properties.where((p) => _city == "All" || _field(p, "location") == _city).map((p) => _field(p, "area")),
-                (v) => _area = v),
-            _filterRow("Property Status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
-            _filterRow("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
-                          ],
-            ),
-            const SizedBox(height: 8),
+                        const SizedBox(height: 12),
             if (_loading)
               const Center(child: CircularProgressIndicator())
             else if (_error != null)
