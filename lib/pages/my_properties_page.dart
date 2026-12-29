@@ -392,7 +392,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     return _all
         .where((x) =>
             "${x["id"]}" != "${p["id"]}" &&
-            _field(x, "status").toLowerCase() != "pending" &&
+            
             key(x) == mine)
         .toList();
   }
@@ -417,8 +417,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     final title = (p["title"] ?? p["property_name"] ?? "Property").toString();
     final place = [p["area"], p["location"]].map((x) => (x ?? "").toString()).where((x) => x.isNotEmpty).join(", ");
     final size = "${p["total_units"] ?? ""} ${p["units_of_measure"] ?? ""}".trim();
-    final status = (p["status"] ?? "Active").toString();
-    final pending = status.toLowerCase() == "pending";
+    
     final rawImg = (p["image1"] ?? "").toString().replaceAll("\\", "/");
     final imgUrl = rawImg.isEmpty
         ? ""
@@ -460,20 +459,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: pending ? Colors.orange : Colors.green,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            pending ? "Pending" : "Active",
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
+                      
                       Text(_priceText(p["price"]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
                       Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                      Text("${p["category"] ?? ""}", style: const TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w700)),
