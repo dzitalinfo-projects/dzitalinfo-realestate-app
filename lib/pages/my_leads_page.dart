@@ -51,6 +51,8 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
 
   List<Map<String, dynamic>> _properties = [];
   List<Map<String, dynamic>> _visits = [];
+    List<Map<String, dynamic>> _allRows = [];
+  final Map<String, String> _filters = {};
 
   @override
   void initState() {
@@ -149,13 +151,100 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       });
     }
 
+        _allRows = rows;
     final q = _search.trim().toLowerCase();
-    if (q.isEmpty) return rows;
     return rows.where((r) {
+      if (_filters.entries.any((f) => _value(r, f.key) != f.value)) return false;
       final p = r["property"] as Map<String, dynamic>;
       final text = "${r["user_name"]} ${r["mobile"]} ${r["visit_dt"]} ${r["remarks"]} ${p["title"]} ${p["location"]}";
       return text.toLowerCase().contains(q);
     }).toList();
+  }
+    String _value(Map<String, dynamic> r, String key) {
+    final p = r["property"] as Map<String, dynamic>;
+    switch (key) {
+      case "City": return _safeText(p["city"]);
+      case "Location": return _safeText(p["location"]);
+      case "Property type": return _safeText(p["category"]);
+      case "Source":
+        return "${r["remarks"]}".toLowerCase().contains("by visit mobile") ? "by visit mobile" : "by schedule visit";
+      case "Property status": return _safeText(p["status"]);
+      case "BHK": return _safeText(p["bhk"]);
+    }
+    // Budget
+    final s = _safeText(p["price"]).toLowerCase().replaceAll(",", "");
+    var n = double.tryParse(RegExp(r"\d+(\.\d+)?").firstMatch(s)?.group(0) ?? "");
+    if (n == null) return "";
+    if (s.contains("cr")) {
+      n *= 10000000;
+    } else if (s.contains("l")) {
+      n *= 100000;
+    }
+    if (n < 2500000) return "Below 25 L";
+    if (n < 5000000) return "25 L - 50 L";
+    if (n < 10000000) return "50 L - 1 Cr";
+    return "Above 1 Cr";
+  }
+
+  void _openFilters() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (_, setSheet) {
+          void update(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  for (final key in ["City", "Location", "Property type", "Source", "Property status", "Budget", "BHK"])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(labelText: key, border: const OutlineInputBorder()),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String?>(
+                            isExpanded: true,
+                            isDense: true,
+                            value: _filters[key],
+                            items: [
+                              const DropdownMenuItem<String?>(value: null, child: Text("All")),
+                              for (final o in <String>{
+                                ..._allRows
+                                    .where((r) => key != "Location" || _filters["City"] == null || _value(r, "City") == _filters["City"])
+                                    .map((r) => _value(r, key))
+                                    .where((x) => x.isNotEmpty),
+                                if (_filters[key] != null) _filters[key]!,
+                              })
+                                DropdownMenuItem<String?>(value: o, child: Text(o)),
+                            ],
+                            onChanged: (v) => update(() {
+                              v == null ? _filters.remove(key) : _filters[key] = v;
+                              if (key == "City") _filters.remove("Location");
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(onPressed: () => update(_filters.clear), child: const Text("Clear all")),
+                      FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text("Done")),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Widget _leadCard(Map<String, dynamic> r) {
@@ -215,6 +304,10 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
               decoration: InputDecoration(
                 hintText: "Search name, mobile, property...",
                 prefixIcon: const Icon(Icons.search),
+                                suffixIcon: IconButton(
+                  icon: Icon(Icons.tune, color: _filters.isEmpty ? _navy : _teal),
+                  onPressed: _openFilters,
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: Colors.white,
@@ -239,7 +332,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
                     : RefreshIndicator(
                         onRefresh: _fetchData,
                         child: rows.isEmpty
-                            ? ListView(children: const [SizedBox(height: 80), Center(child: Text("No scheduled visits yet."))])
+                            ? ListView(children: const [SizedBox(height: 80), Center(child: Text("No matching leads."))])
                             : ListView.builder(
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 itemCount: rows.length,
