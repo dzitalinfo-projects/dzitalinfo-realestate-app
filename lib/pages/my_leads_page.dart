@@ -5,6 +5,7 @@ import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
 import "add_lead_page.dart";
+import "search_properties_page.dart";
 
 const Color _navy = Color(0xFF062B55);
 const Color _teal = Color(0xFF12A8B0);
@@ -274,6 +275,55 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       ),
     );
   }
+    List<Map<String, dynamic>> _matchesFor(Map<String, dynamic> r) {
+    const keys = ["City", "Location", "Property type", "Property status", "Budget", "BHK"];
+    String keyOf(Map<String, dynamic> row) => keys.map((k) {
+          final v = _value(row, k);
+          return k == "Property status" && v.isEmpty ? "Available" : v;
+        }).join("|").toLowerCase();
+
+    final p = r["property"] as Map<String, dynamic>;
+    final ownId = _safeText(r["lead"] != null ? p["property_id"] : p["id"]);
+    final mine = keyOf(r);
+    return _properties
+        .where((x) => _safeText(x["id"]) != ownId && keyOf({"property": x}) == mine)
+        .toList();
+  }
+
+  void _openMatches(List<Map<String, dynamic>> matches) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text("Matching properties (${matches.length})")),
+          body: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [for (final m in matches) _matchTile(m)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _matchTile(Map<String, dynamic> m) {
+    final raw = _safeText(m["image1"]).replaceAll("\\", "/");
+    final url = raw.isEmpty || raw.startsWith("http") ? raw : "${AppConfig.baseUrl}/$raw";
+    return Card(
+      child: ListTile(
+        leading: url.isEmpty
+            ? const Icon(Icons.home, size: 40)
+            : Image.network(url, width: 56, height: 56, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Icon(Icons.home, size: 40)),
+        title: Text(_safeText(m["title"], "Property")),
+        subtitle: Text("₹ ${_safeText(m["price"], "-")}\n${_safeText(m["category"])} • ${_safeText(m["area"])}, ${_safeText(m["location"])}"),
+        isThreeLine: true,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: m, imageUrl: url.isEmpty ? null : url)),
+        ),
+      ),
+    );
+  }
 
   Widget _leadCard(Map<String, dynamic> r) {
     final p = r["property"] as Map<String, dynamic>;
@@ -281,6 +331,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     final mobile = r["mobile"].toString();
     final email = r["lead"] != null ? _safeText(p["email"]) : "";
     final hasPhone = _toPhone(mobile).isNotEmpty;
+        final matches = _matchesFor(r);
 
     return Card(
       color: Colors.white,
@@ -302,6 +353,11 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
             Text(_safeText(p["location"], "-")),
             if (email.isNotEmpty) Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text("${r["remarks"]}", maxLines: 2, overflow: TextOverflow.ellipsis),
+                        TextButton.icon(
+              onPressed: matches.isEmpty ? null : () => _openMatches(matches),
+              icon: const Icon(Icons.compare_arrows, size: 18),
+              label: Text("${matches.length} Matches"),
+            ),
           ],
         ),
         isThreeLine: true,
