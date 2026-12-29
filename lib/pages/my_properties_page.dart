@@ -381,17 +381,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
         child: ListView(
           padding: const EdgeInsets.all(12),
           children: [
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              onPressed: _openAddPropertySheet,
-              icon: const Icon(Icons.add_home),
-              label: const Text("Add New Property", style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: 12),
+            
             if (_loading)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
             else if (_error != null)

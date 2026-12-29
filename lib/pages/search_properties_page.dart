@@ -181,6 +181,11 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
               activeColor: _navy,
               onChanged: (v) => setState(() => _range = v),
             ),
+                        ExpansionTile(
+              title: const Text("Filters", style: TextStyle(fontWeight: FontWeight.w700, color: _navy)),
+              leading: const Icon(Icons.tune, color: _navy),
+              tilePadding: EdgeInsets.zero,
+              children: [
             Row(
               children: [
                 const Expanded(child: Text("Property Type", style: TextStyle(fontWeight: FontWeight.w700, color: _navy))),
@@ -200,6 +205,8 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                 (v) => _area = v),
             _filterRow("Property Status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
             _filterRow("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
+                          ],
+            ),
             const SizedBox(height: 8),
             if (_loading)
               const Center(child: CircularProgressIndicator())
