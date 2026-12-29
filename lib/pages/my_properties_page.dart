@@ -37,6 +37,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
   String _mobile = "";
   String _role = "user";
   final List<PropertyMap> _properties = [];
+    final List<PropertyMap> _all = [];
     String _query = "";
   String _category = "All";
   String _city = "All";
@@ -92,6 +93,9 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
         _properties
           ..clear()
           ..addAll(mine);
+                  _all
+          ..clear()
+          ..addAll(all);
       });
     } catch (e) {
       if (!mounted) return;
@@ -375,7 +379,41 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
       ),
     );
   }
-  Widget _propertyCard(PropertyMap p) {
+    List<PropertyMap> _matchesOf(PropertyMap p) {
+    String key(PropertyMap x) => [
+          _field(x, "location"),
+          _field(x, "area"),
+          _field(x, "category"),
+          _field(x, "property_status", "Available"),
+          _budgetOf(x),
+          _field(x, "bhk"),
+        ].join("|").toLowerCase();
+    final mine = key(p);
+    return _all
+        .where((x) =>
+            "${x["id"]}" != "${p["id"]}" &&
+            _field(x, "status").toLowerCase() != "pending" &&
+            key(x) == mine)
+        .toList();
+  }
+
+  void _openMatches(List<PropertyMap> matches) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text("Matching properties (${matches.length})")),
+          body: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [for (final m in matches) _propertyCard(m, showMatches: false)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _propertyCard(PropertyMap p, {bool showMatches = true}) {
+    final matches = showMatches ? _matchesOf(p) : <PropertyMap>[];
     final title = (p["title"] ?? p["property_name"] ?? "Property").toString();
     final place = [p["area"], p["location"]].map((x) => (x ?? "").toString()).where((x) => x.isNotEmpty).join(", ");
     final size = "${p["total_units"] ?? ""} ${p["units_of_measure"] ?? ""}".trim();
@@ -395,6 +433,15 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
         padding: const EdgeInsets.all(10),
         child: Column(
           children: [
+                        if (showMatches)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: matches.isEmpty ? null : () => _openMatches(matches),
+                  icon: const Icon(Icons.compare_arrows),
+                  label: Text("${matches.length} Matching properties"),
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
