@@ -37,6 +37,13 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
   String _mobile = "";
   String _role = "user";
   final List<PropertyMap> _properties = [];
+    String _query = "";
+  String _category = "All";
+  String _city = "All";
+  String _area = "All";
+  String _status = "All";
+  String _bhk = "All";
+  String _budget = "All";
 
   @override
   void initState() {
@@ -283,7 +290,91 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
       ),
     );
   }
+    String _field(PropertyMap p, String key, [String fallback = ""]) {
+    final s = (p[key] ?? "").toString().trim();
+    return s.isEmpty ? fallback : s;
+  }
 
+  String _budgetOf(PropertyMap p) {
+    final n = num.tryParse("${p["price"]}".replaceAll(",", ""));
+    if (n == null) return "";
+    if (n < 2500000) return "Below 25 L";
+    if (n < 5000000) return "25 L - 50 L";
+    if (n < 10000000) return "50 L - 1 Cr";
+    return "Above 1 Cr";
+  }
+
+  void _openFilters() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (_, setSheet) {
+          void update(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          Widget box(String label, String value, Iterable<String> options, ValueChanged<String> onChanged) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputDecorator(
+                decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    isDense: true,
+                    value: value,
+                    items: [
+                      for (final o in <String>{"All", ...options.where((o) => o.isNotEmpty), value})
+                        DropdownMenuItem(value: o, child: Text(o)),
+                    ],
+                    onChanged: (v) => update(() => onChanged(v ?? "All")),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  box("City", _city, _properties.map((p) => _field(p, "location")), (v) {
+                    _city = v;
+                    _area = "All";
+                  }),
+                  box(
+                    "Location",
+                    _area,
+                    _properties.where((p) => _city == "All" || _field(p, "location") == _city).map((p) => _field(p, "area")),
+                    (v) => _area = v,
+                  ),
+                  box("Property type", _category, _properties.map((p) => _field(p, "category")), (v) => _category = v),
+                  box("Property status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
+                  box("Budget", _budget, ["Below 25 L", "25 L - 50 L", "50 L - 1 Cr", "Above 1 Cr"], (v) => _budget = v),
+                  box("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () => update(() {
+                          _city = _area = _category = _status = _budget = _bhk = "All";
+                        }),
+                        child: const Text("Clear all"),
+                      ),
+                      FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text("Done")),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
   Widget _propertyCard(PropertyMap p) {
     final title = (p["title"] ?? p["property_name"] ?? "Property").toString();
     final place = [p["area"], p["location"]].map((x) => (x ?? "").toString()).where((x) => x.isNotEmpty).join(", ");
@@ -374,22 +465,53 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
 
   @override
   Widget build(BuildContext context) {
+        final q = _query.trim().toLowerCase();
+    final filtered = _properties.where((p) {
+      if (_city != "All" && _field(p, "location") != _city) return false;
+      if (_area != "All" && _field(p, "area") != _area) return false;
+      if (_category != "All" && _field(p, "category") != _category) return false;
+      if (_status != "All" && _field(p, "property_status", "Available") != _status) return false;
+      if (_budget != "All" && _budgetOf(p) != _budget) return false;
+      if (_bhk != "All" && _field(p, "bhk") != _bhk) return false;
+      return q.isEmpty ||
+          ["title", "location", "area", "nearby_location", "category"].any((k) => _field(p, k).toLowerCase().contains(q));
+    }).toList();
     return AppShell(
       title: "My Properties",
       body: RefreshIndicator(
         onRefresh: _loadMyProperties,
         child: ListView(
           padding: const EdgeInsets.all(12),
-          children: [
-            
+                    children: [
+            TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: "Search property, location...",
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    Icons.tune,
+                    color: [_city, _area, _category, _status, _budget, _bhk].any((v) => v != "All") ? _teal : _navy,
+                  ),
+                  onPressed: _openFilters,
+                ),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (_loading)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
             else if (_error != null)
               Center(child: Text("Error: $_error"))
             else if (_properties.isEmpty)
               const Center(child: Text("No properties uploaded yet."))
+            else if (filtered.isEmpty)
+              const Center(child: Text("No matching properties found."))
             else
-              for (final p in _properties) _propertyCard(p),
+              for (final p in filtered) _propertyCard(p),
           ],
         ),
       ),
