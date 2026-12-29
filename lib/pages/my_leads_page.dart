@@ -4,6 +4,7 @@ import "package:url_launcher/url_launcher.dart";
 import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
+import "add_lead_page.dart";
 
 const Color _navy = Color(0xFF062B55);
 const Color _teal = Color(0xFF12A8B0);
@@ -48,10 +49,12 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
   String _search = "";
   Set<String> _me = {};
   bool _isAdmin = false;
+  bool _canAdd = false;
 
   List<Map<String, dynamic>> _properties = [];
   List<Map<String, dynamic>> _visits = [];
-    List<Map<String, dynamic>> _allRows = [];
+  List<Map<String, dynamic>> _leads = [];
+  List<Map<String, dynamic>> _allRows = [];
   final Map<String, String> _filters = {};
 
   @override
@@ -66,7 +69,9 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
         .map((x) => (x ?? "").trim().toLowerCase())
         .where((x) => x.isNotEmpty)
         .toSet();
-    _isAdmin = (prefs.getString("user_role") ?? "").trim().toLowerCase() == "admin";
+    final role = (prefs.getString("user_role") ?? "").trim().toLowerCase();
+    _isAdmin = role == "admin";
+    _canAdd = _isAdmin || role.contains("executive");
     await _fetchData();
   }
 
@@ -85,6 +90,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
   bool _mine(dynamic value) => _me.contains(_safeText(value).toLowerCase());
 
   Future<void> _fetchData() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -93,11 +99,13 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       final results = await Future.wait([
         ApiService.get("${AppConfig.searchPropertiesUrl}?all=1"),
         ApiService.get(AppConfig.visitsUrl).catchError((_) => []),
+        ApiService.get(AppConfig.leadsUrl).catchError((_) => []),
       ]);
       if (!mounted) return;
       setState(() {
         _properties = _extractList(results[0]);
         _visits = _extractList(results[1]);
+        _leads = _extractList(results[2]);
       });
     } catch (e) {
       if (!mounted) return;
@@ -151,24 +159,38 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       });
     }
 
-        _allRows = rows;
+    for (final l in _leads) {
+      if (!_isAdmin && !_mine(l["uploaded_by"])) continue;
+      rows.add({
+        "lead": l,
+        "property": l,
+        "user_name": _safeText(l["customer_name"], "-"),
+        "mobile": _safeText(l["mobile_number"]),
+        "visit_dt": "Not scheduled",
+        "remarks": "added lead",
+      });
+    }
+
+    _allRows = rows;
     final q = _search.trim().toLowerCase();
     return rows.where((r) {
       if (_filters.entries.any((f) => _value(r, f.key) != f.value)) return false;
       final p = r["property"] as Map<String, dynamic>;
-      final text = "${r["user_name"]} ${r["mobile"]} ${r["visit_dt"]} ${r["remarks"]} ${p["title"]} ${p["location"]}";
+      final text = "${r["user_name"]} ${r["mobile"]} ${p["email"] ?? ""} ${r["visit_dt"]} ${r["remarks"]} ${p["title"]} ${p["location"]} ${p["area"]}";
       return text.toLowerCase().contains(q);
     }).toList();
   }
-    String _value(Map<String, dynamic> r, String key) {
+
+  String _value(Map<String, dynamic> r, String key) {
     final p = r["property"] as Map<String, dynamic>;
     switch (key) {
-      case "City": return _safeText(p["city"]);
-      case "Location": return _safeText(p["location"]);
+      case "City": return _safeText(p["location"]);
+      case "Location": return _safeText(p["area"]);
       case "Property type": return _safeText(p["category"]);
       case "Source":
+        if (r["lead"] != null) return "added lead";
         return "${r["remarks"]}".toLowerCase().contains("by visit mobile") ? "by visit mobile" : "by schedule visit";
-      case "Property status": return _safeText(p["status"]);
+      case "Property status": return _safeText(p["property_status"]);
       case "BHK": return _safeText(p["bhk"]);
     }
     // Budget
@@ -186,10 +208,16 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     return "Above 1 Cr";
   }
 
+  Future<void> _openLeadForm([Map<String, dynamic>? lead]) async {
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => AddLeadPage(lead: lead)));
+    if (saved == true) _fetchData();
+  }
+
   void _openFilters() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (_, setSheet) {
           void update(VoidCallback change) {
@@ -251,6 +279,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     final p = r["property"] as Map<String, dynamic>;
     final name = r["user_name"].toString();
     final mobile = r["mobile"].toString();
+    final email = r["lead"] != null ? _safeText(p["email"]) : "";
     final hasPhone = _toPhone(mobile).isNotEmpty;
 
     return Card(
@@ -264,27 +293,34 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
           child: Text(name.isEmpty ? "?" : name[0].toUpperCase()),
         ),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, color: _navy)),
-                subtitle: Column(
+        subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(_safeText(p["title"], "Property"), style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87)),
             Text(_safeText(p["category"], "-"), style: const TextStyle(color: _teal, fontWeight: FontWeight.w600)),
             Text(_safeText(p["location"], "-")),
+            if (email.isNotEmpty) Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text("${r["remarks"]}", maxLines: 2, overflow: TextOverflow.ellipsis),
           ],
         ),
         isThreeLine: true,
-        trailing: hasPhone
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _roundButton(Icons.call, () => _openCall(mobile)),
-                  const SizedBox(width: 8),
-                  _roundButton(Icons.chat, () => _openWhatsApp(mobile)),
-                ],
-              )
-            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasPhone) ...[
+              _roundButton(Icons.call, () => _openCall(mobile)),
+              const SizedBox(width: 8),
+              _roundButton(Icons.chat, () => _openWhatsApp(mobile)),
+            ],
+            if (_canAdd && r["lead"] != null)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit, color: _navy),
+                onPressed: () => _openLeadForm(r["lead"] as Map<String, dynamic>),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -297,6 +333,12 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       title: "My Leads (${rows.length})",
       body: Column(
         children: [
+          if (_canAdd)
+            TextButton.icon(
+              onPressed: () => _openLeadForm(),
+              icon: const Icon(Icons.person_add),
+              label: const Text("Add Lead"),
+            ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -304,7 +346,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
               decoration: InputDecoration(
                 hintText: "Search name, mobile, property...",
                 prefixIcon: const Icon(Icons.search),
-                                suffixIcon: IconButton(
+                suffixIcon: IconButton(
                   icon: Icon(Icons.tune, color: _filters.isEmpty ? _navy : _teal),
                   onPressed: _openFilters,
                 ),
@@ -397,8 +439,18 @@ class LeadDetailsPage extends StatelessWidget {
           ),
           const Divider(height: 28),
           _line("Property", "${p["title"] ?? ""}"),
-          _line("Location", "${p["location"] ?? ""}"),
+          _line("City", "${p["location"] ?? ""}"),
+          _line("Area", "${p["area"] ?? ""}"),
           _line("Category", "${p["category"] ?? ""}"),
+          _line("Price", "${p["price"] ?? ""}"),
+          if (lead["lead"] != null) ...[
+            _line("Mail ID", "${p["email"] ?? ""}"),
+            _line("Nearby", "${p["nearby_location"] ?? ""}"),
+            _line("Size", "${p["total_units"] ?? ""}"),
+            _line("BHK", "${p["bhk"] ?? ""}"),
+            _line("Status", "${p["property_status"] ?? ""}"),
+            _line("Description", "${p["description"] ?? ""}"),
+          ],
           _line("Visit date", "${lead["visit_dt"]}"),
           _line("Remarks", "${lead["remarks"]}"),
           const SizedBox(height: 16),
