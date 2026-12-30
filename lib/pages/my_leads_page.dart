@@ -178,6 +178,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     }
 
     for (final l in _leads) {
+            if (_safeText(l["source"]).isNotEmpty) continue;
       if (!_isAdmin && !_mine(l["uploaded_by"])) continue;
       rows.add({
         "lead": l,
