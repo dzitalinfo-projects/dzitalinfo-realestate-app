@@ -510,7 +510,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                     style: FilledButton.styleFrom(backgroundColor: _navy),
                     onPressed: () => Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: p, imageUrl: imgUrl.isEmpty ? null : imgUrl)),
+                      MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: p, imageUrl: imgUrl.isEmpty ? null : imgUrl, showVisits: false)),
                     ),
                     icon: const Icon(Icons.visibility),
                     label: const Text("View"),

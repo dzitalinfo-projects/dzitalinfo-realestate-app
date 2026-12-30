@@ -328,9 +328,10 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
 }
 
 class PropertyDetailsPage extends StatelessWidget {
-  final Map<String, dynamic> property;
+    final Map<String, dynamic> property;
   final String? imageUrl;
-  const PropertyDetailsPage({super.key, required this.property, this.imageUrl});
+  final bool showVisits;
+  const PropertyDetailsPage({super.key, required this.property, this.imageUrl, this.showVisits = true});
 
   String _text(String key) => (property[key] ?? "").toString().trim();
 
@@ -411,15 +412,18 @@ class PropertyDetailsPage extends StatelessWidget {
               children: [
                 Text(_price(property["price"]), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _navy)),
                 Text(_text("title"), style: heading),
-                _row(Icons.location_on, "${_text("area")} ${_text("location")}"),
-                _row(Icons.near_me, _text("nearby_location")),
-                _row(Icons.square_foot, "${_text("total_units")} ${_text("units_of_measure")}"),
-                _row(Icons.category, _text("category")),
-                if (_text("description").isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  const Text("About Property", style: heading),
-                  Text(_text("description")),
-                ],
+                                _row(Icons.category, "Category: ${_text("category")}"),
+                _row(Icons.location_city, "City: ${_text("location")}"),
+                _row(Icons.location_on, "Area: ${_text("area")}"),
+                _row(Icons.near_me, "Nearby: ${_text("nearby_location")}"),
+                _row(Icons.bed, "BHK: ${_text("bhk")}"),
+                _row(Icons.square_foot,
+                    "Sq.ft: ${[_text("total_units"), _text("size_to")].where((v) => v.isNotEmpty).map((v) => v.replaceAll(RegExp(r"\.0+$"), "")).join(" - ")}"),
+                _row(Icons.currency_rupee,
+                    "Budget: ${[_text("price"), _text("price_to")].where((v) => v.isNotEmpty).map(_price).join(" - ")}"),
+                _row(Icons.info_outline, "Status: ${_text("property_status")}"),
+                _row(Icons.description,
+                    "Description: ${_text("description").isNotEmpty ? _text("description") : _text("fullDesc")}"),
                 const SizedBox(height: 10),
                 const Text("Owner Details", style: heading),
                 _row(Icons.person, _text("uploaded_by")),
@@ -444,7 +448,7 @@ class PropertyDetailsPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                VisitButtons(property: property),
+                                if (showVisits) VisitButtons(property: property),
               ],
             ),
           ),
