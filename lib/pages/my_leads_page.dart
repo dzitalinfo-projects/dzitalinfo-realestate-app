@@ -293,7 +293,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       ),
     );
   }
-      List<Map<String, dynamic>> _matchesFor(Map<String, dynamic> r) {
+     List<Map<String, dynamic>> _matchesFor(Map<String, dynamic> r) {
     final p = r["property"] as Map<String, dynamic>;
     num? number(dynamic v) => num.tryParse(_safeText(v).replaceAll(",", ""));
     bool within(dynamic v, num? from, num? to) {
@@ -311,15 +311,19 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
 
     final ownId = _safeText(r["lead"] != null ? p["property_id"] : p["id"]);
     final mine = keyOf(r);
+    final otherLeadIds = _leads
+        .where((l) => _safeText(l["source"]).isEmpty && !_isAdmin && !_mine(l["uploaded_by"]))
+        .map((l) => _safeText(l["property_id"]))
+        .toSet();
     return _properties
         .where((x) =>
             _safeText(x["id"]) != ownId &&
+            !otherLeadIds.contains(_safeText(x["id"])) &&
             keyOf({"property": x}) == mine &&
             within(x["price"], number(p["price"]), priceTo) &&
             within(x["total_units"], number(p["total_units"]), number(p["size_to"])))
         .toList();
   }
-
   void _openMatches(List<Map<String, dynamic>> matches) {
     Navigator.push(
       context,
