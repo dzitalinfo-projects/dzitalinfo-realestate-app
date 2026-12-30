@@ -439,14 +439,50 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    imgUrl,
-                    width: 120,
-                    height: 95,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(width: 120, height: 95, color: Colors.black12, child: const Icon(Icons.home)),
+                                GestureDetector(
+                  onTap: imgUrl.isEmpty
+                      ? null
+                      : () => showDialog(
+                            context: context,
+                            builder: (ctx) => Dialog(
+                              insetPadding: const EdgeInsets.all(12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () => Navigator.pop(ctx),
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: InteractiveViewer(
+                                      maxScale: 5,
+                                      child: Image.network(imgUrl,
+                                          errorBuilder: (_, __, ___) => const Padding(
+                                              padding: EdgeInsets.all(32), child: Text("No Image"))),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(
+                      imgUrl,
+                      width: 120,
+                      height: 95,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 120,
+                        height: 95,
+                        color: Colors.black12,
+                        alignment: Alignment.center,
+                        child: const Text("No Image", style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
