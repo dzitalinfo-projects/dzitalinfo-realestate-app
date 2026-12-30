@@ -504,6 +504,9 @@ class LeadDetailsPage extends StatelessWidget {
     final p = lead["property"] as Map<String, dynamic>;
     final name = lead["user_name"].toString();
     final mobile = lead["mobile"].toString();
+        final raw = "${p["image"] ?? p["image1"] ?? ""}".trim().replaceAll("\\", "/");
+    final imgUrl = raw.isEmpty || raw.startsWith("http") ? raw : "${AppConfig.baseUrl}/$raw";
+    const noImage = SizedBox(height: 120, child: Center(child: Text("No Image")));
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -532,6 +535,28 @@ class LeadDetailsPage extends StatelessWidget {
             ],
           ),
           const Divider(height: 28),
+                    if (imgUrl.isEmpty)
+            noImage
+          else
+            GestureDetector(
+              onTap: () => showDialog(
+                context: context,
+                builder: (ctx) => Dialog(
+                  insetPadding: const EdgeInsets.all(12),
+                  child: InteractiveViewer(
+                    maxScale: 5,
+                    child: Image.network(imgUrl, errorBuilder: (_, __, ___) => noImage),
+                  ),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(imgUrl,
+                    height: 200, width: double.infinity, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => noImage),
+              ),
+            ),
+          const SizedBox(height: 12),
                     _line("Property", "${p["title"] ?? ""}"),
           _line("Category", "${p["category"] ?? ""}"),
           _line("City", "${p["location"] ?? ""}"),
