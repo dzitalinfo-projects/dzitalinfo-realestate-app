@@ -36,7 +36,24 @@ Widget _roundButton(IconData icon, VoidCallback onTap) {
     child: CircleAvatar(radius: 18, backgroundColor: _green, child: Icon(icon, size: 18, color: Colors.white)),
   );
 }
+String _rupees(dynamic value) {
+  final text = "${value ?? ""}".trim();
+  if (text.isEmpty) return "";
+  final n = num.tryParse(text.replaceAll(",", ""));
+  if (n == null) return "₹ $text";
+  final s = n.round().toString();
+  if (s.length <= 3) return "₹ $s";
+  final head = s.substring(0, s.length - 3).replaceAllMapped(RegExp(r"\B(?=(\d{2})+$)"), (_) => ",");
+  return "₹ $head,${s.substring(s.length - 3)}";
+}
 
+String _sqft(Map<String, dynamic> p) {
+  final sizes = [p["total_units"], p["size_to"]]
+      .map((v) => "${v ?? ""}".trim().replaceAll(RegExp(r"\.0+$"), ""))
+      .where((v) => v.isNotEmpty)
+      .join(" - ");
+  return sizes.isEmpty ? "" : "$sizes sq.ft";
+}
 class MyLeadsPage extends StatefulWidget {
   const MyLeadsPage({super.key});
 
@@ -341,9 +358,13 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     final p = r["property"] as Map<String, dynamic>;
     final name = r["user_name"].toString();
     final mobile = r["mobile"].toString();
-    final email = r["lead"] != null ? _safeText(p["email"]) : "";
+    
     final hasPhone = _toPhone(mobile).isNotEmpty;
         final matches = _matchesFor(r);
+            final custPlace = [p["customer_location"], p["customer_district"]].map((v) => _safeText(v)).where((v) => v.isNotEmpty).join(", ");
+    final place = [p["area"], p["location"]].map((v) => _safeText(v)).where((v) => v.isNotEmpty).join(", ");
+    final bhkSize = [_safeText(p["bhk"]), _sqft(p)].where((v) => v.isNotEmpty).join(" • ");
+    final money = [_rupees(p["price"]), _rupees(p["price_to"])].where((v) => v.isNotEmpty).join(" - ");
 
     return Card(
       color: Colors.white,
@@ -360,10 +381,14 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_safeText(p["title"], "Property"), style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87)),
-            Text(_safeText(p["category"], "-"), style: const TextStyle(color: _teal, fontWeight: FontWeight.w600)),
-            Text(_safeText(p["location"], "-")),
-            if (email.isNotEmpty) Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (custPlace.isNotEmpty) Text(custPlace),
+            const SizedBox(height: 4),
+            const Text("Requirements:", style: TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w700)),
+            Text("${_safeText(p["title"], "Property")} (${_safeText(p["category"], "-")})",
+                style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87)),
+            if (place.isNotEmpty) Text(place),
+            if (bhkSize.isNotEmpty) Text(bhkSize),
+            if (money.isNotEmpty) Text(money, style: const TextStyle(fontWeight: FontWeight.w800, color: _navy)),
             Text("${r["remarks"]}", maxLines: 2, overflow: TextOverflow.ellipsis),
                         TextButton.icon(
               onPressed: matches.isEmpty ? null : () => _openMatches(matches),
@@ -506,20 +531,20 @@ class LeadDetailsPage extends StatelessWidget {
             ],
           ),
           const Divider(height: 28),
-          _line("Property", "${p["title"] ?? ""}"),
+                    _line("Property", "${p["title"] ?? ""}"),
+          _line("Category", "${p["category"] ?? ""}"),
           _line("City", "${p["location"] ?? ""}"),
           _line("Area", "${p["area"] ?? ""}"),
-          _line("Category", "${p["category"] ?? ""}"),
-          _line("Budget", [p["price"], p["price_to"]].where((v) => "${v ?? ""}".isNotEmpty).join(" - ")),
+          _line("Nearby", "${p["nearby_location"] ?? ""}"),
+          _line("BHK", "${p["bhk"] ?? ""}"),
+          _line("Sq.ft", _sqft(p)),
+          _line("Budget", [_rupees(p["price"]), _rupees(p["price_to"])].where((v) => v.isNotEmpty).join(" - ")),
+          _line("Status", "${p["property_status"] ?? ""}"),
+          _line("Description", "${p["description"] ?? p["fullDesc"] ?? ""}"),
           if (lead["lead"] != null) ...[
             _line("Mail ID", "${p["email"] ?? ""}"),
             _line("Cust. location", "${p["customer_location"] ?? ""}"),
             _line("Cust. district", "${p["customer_district"] ?? ""}"),
-            _line("Nearby", "${p["nearby_location"] ?? ""}"),
-                        _line("Sq.ft", [p["total_units"], p["size_to"]].where((v) => "${v ?? ""}".isNotEmpty).join(" - ")),
-            _line("BHK", "${p["bhk"] ?? ""}"),
-            _line("Status", "${p["property_status"] ?? ""}"),
-            _line("Description", "${p["description"] ?? ""}"),
           ],
           _line("Visit date", "${lead["visit_dt"]}"),
           _line("Remarks", "${lead["remarks"]}"),
