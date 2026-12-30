@@ -15,16 +15,28 @@ class AddLeadPage extends StatefulWidget {
 }
 
 class _AddLeadPageState extends State<AddLeadPage> {
-  static const _labels = {
+  static const _customerLabels = {
     "customer_name": "Customer Name *",
     "mobile_number": "Mobile Number *",
     "email": "Mail ID",
+    "customer_location": "Location",
+    "customer_district": "District",
+  };
+
+  static const _propertyLabels = {
     "title": "Property Title *",
     "location": "City / District *",
     "area": "Area / Mandal",
     "nearby_location": "Nearby Location",
-    "total_units": "Size (sq.ft)",
-    "price": "Price (full amount, ex: 4500000) *",
+        "total_units": "Sq.ft From",
+    "size_to": "Sq.ft To",
+    "price": "Budget From *",
+    "price_to": "Budget To *",
+  };
+
+  static const _labels = {
+    ..._customerLabels,
+    ..._propertyLabels,
     "description": "Description",
   };
 
@@ -61,7 +73,7 @@ class _AddLeadPageState extends State<AddLeadPage> {
 
   Future<void> _save() async {
     String v(String k) => _text[k]!.text.trim();
-    final required = ["customer_name", "title", "location", "price"];
+        final required = ["customer_name", "title", "location", "price", "price_to"];
     if (required.any((k) => v(k).isEmpty) ||
         v("mobile_number").replaceAll(RegExp(r"[^0-9]"), "").length < 10) {
       _message("Fill the * fields with a valid mobile number");
@@ -75,7 +87,7 @@ class _AddLeadPageState extends State<AddLeadPage> {
           "POST", Uri.parse(AppConfig.leadsUrl))
         ..fields.addAll({for (final k in _labels.keys) k: v(k)})
         ..fields["category"] = _category
-        ..fields["bhk"] = _category == "Plots" ? "" : _bhk
+        ..fields["bhk"] = _bhk
         ..fields["property_status"] = _status
         ..fields["uploaded_by"] =
             name.isNotEmpty ? name : (prefs.getString("user_mobile") ?? "");
@@ -93,6 +105,33 @@ class _AddLeadPageState extends State<AddLeadPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Widget _heading(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 12),
+      child: Text(text,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _input(String key) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: _text[key],
+        maxLines: key == "description" ? 3 : 1,
+        keyboardType: key == "email"
+            ? TextInputType.emailAddress
+            : key == "mobile_number"
+                ? TextInputType.phone
+                   : ["price", "price_to", "total_units", "size_to"].contains(key)
+                    ? TextInputType.number
+                    : TextInputType.text,
+        decoration: InputDecoration(
+            labelText: _labels[key], border: const OutlineInputBorder()),
+      ),
+    );
   }
 
   Widget _dropdown(String label, String value, List<String> options,
@@ -121,35 +160,23 @@ class _AddLeadPageState extends State<AddLeadPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          for (final e in _labels.entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: TextField(
-                controller: _text[e.key],
-                keyboardType: e.key == "email"
-                    ? TextInputType.emailAddress
-                    : e.key == "mobile_number"
-                    ? TextInputType.phone
-                    : (e.key == "price" || e.key == "total_units")
-                        ? TextInputType.number
-                        : TextInputType.text,
-                decoration: InputDecoration(
-                    labelText: e.value, border: const OutlineInputBorder()),
-              ),
-            ),
+          _heading("Customer Details"),
+          for (final k in _customerLabels.keys) _input(k),
+          _heading("Requirements"),
+          for (final k in _propertyLabels.keys) _input(k),
           _dropdown(
               "Category",
               _category,
               ["Plots", "Apartments", "Villas", "Independent House", "Commercial"],
               (v) => _category = v),
-          if (_category != "Plots")
-            _dropdown(
-                "BHK",
-                _bhk,
-                ["", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"],
-                (v) => _bhk = v),
+          _dropdown(
+              "BHK",
+              _bhk,
+              ["", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"],
+              (v) => _bhk = v),
           _dropdown("Property status", _status,
               ["Available", "Booked", "Sold"], (v) => _status = v),
+          _input("description"),
           OutlinedButton.icon(
             onPressed: _pickImage,
             icon: const Icon(Icons.photo_library),
