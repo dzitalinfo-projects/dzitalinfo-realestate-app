@@ -54,17 +54,39 @@ class _DashboardPageState extends State<DashboardPage> {
       _get(AppConfig.visitsUrl),
       if (admin) _get("https://kirbilifesciences.com/urban-estates-api/register_customers.php"),
       if (admin) _get(AppConfig.masterDataUrl),
+      _get(AppConfig.leadsUrl),
     ]);
     final properties = results[0];
     final myIds = properties.where((p) => mine(p["uploaded_by"])).map((p) => "${p["id"]}").toSet();
-    final leads = results[1].where((v) =>
-        admin || myIds.contains("${v["property_id"]}") || mine(v["user_name"]) || mine(v["mobile_number"]) || mine(v["uploaded_by"]));
+    final byId = {for (final p in properties) "${p["id"]}": p};
+    String text(dynamic v, [String d = ""]) => "${v ?? ""}".trim().isEmpty ? d : "$v".trim();
+    final leads = <String>{};
+    void add(dynamic name, dynamic mobile, dynamic p) {
+      var d = text(mobile).replaceAll(RegExp(r"[^0-9]"), "").replaceFirst(RegExp(r"^0+"), "");
+      if (d.length == 10) d = "91$d";
+      leads.add([d.length >= 11 ? d : text(name, "-"), p["title"], p["category"], p["area"], p["location"]].join("|").toLowerCase());
+    }
+    final visited = <String>{};
+    for (final v in results[1]) {
+      visited.add(text(v["property_id"]));
+      final p = byId[text(v["property_id"])];
+      if (p == null) continue;
+      if (!admin && !mine(p["uploaded_by"]) && !mine(v["user_name"]) && !mine(v["mobile_number"]) && !mine(v["uploaded_by"])) continue;
+      add(v["user_name"], v["mobile_number"], p);
+    }
+    for (final p in properties) {
+      if (visited.contains(text(p["id"])) || !text(p["remarks"]).toLowerCase().contains("by visit mobile")) continue;
+      if (admin || mine(p["uploaded_by"])) add(p["uploaded_by"], p["uploaded_by_mobile"] ?? p["owner_mobile"] ?? p["mobile"], p);
+    }
+    for (final l in results.last) {
+      if (text(l["source"]).isEmpty && (admin || mine(l["uploaded_by"]))) add(l["customer_name"], l["mobile_number"], l);
+    }
 
     if (!mounted) return;
     setState(() {
       _admin = admin;
       _allProperties = properties.length;
-      _myProperties = myIds.length;
+      _myProperties = admin ? properties.length : myIds.length;
       _leads = leads.length;
       _sales = admin ? results[2] : [];
       _users = admin ? results[3] : [];
@@ -162,7 +184,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       children: [
                         _stat(Icons.search, "$_allProperties", "Search\nProperties", () => _go("/search-properties")),
                           _stat(Icons.home, "$_myProperties", "My\nProperties", () => _go("/my-properties")),
-                        _stat(Icons.people, "$_leads", "Leads", () => _go("/my-leads")),
+                        _stat(Icons.people, "$_leads", "My\nLeads", () => _go("/my-leads")),
                         if (_admin)
                           _stat(Icons.handshake, "${_sales.length}", "Sales",
                               () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesPage()))),
