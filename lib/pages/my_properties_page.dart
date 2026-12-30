@@ -391,7 +391,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
           _field(x, "bhk"),
         ].join("|").toLowerCase();
     final mine = key(p);
-    return _all
+        return _properties
         .where((x) =>
             "${x["id"]}" != "${p["id"]}" &&
             
