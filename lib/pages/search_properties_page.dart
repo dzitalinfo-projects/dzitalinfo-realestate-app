@@ -429,8 +429,8 @@ class PropertyDetailsPage extends StatelessWidget {
                       }
                     }
                     String clean(dynamic v) => "${v ?? ""}".trim().replaceAll(RegExp(r"\.0+$"), "");
-                    final sizes = [_text("total_units"), lead["size_to"]].map(clean).where((v) => v.isNotEmpty).join(" - ");
-                    final budget = [_text("price"), lead["price_to"]].map(clean).where((v) => v.isNotEmpty).map(_price).join(" - ");
+                    final sizes = [_text("total_units"), lead["size_to"] ?? _text("size_to")].map(clean).where((v) => v.isNotEmpty).join(" - ");
+                    final budget = [_text("price"), lead["price_to"] ?? _text("price_to")].map(clean).where((v) => v.isNotEmpty).map(_price).join(" - ");
                     return Column(
                       children: [
                         _row(Icons.square_foot, "Sq.ft: $sizes"),
