@@ -138,27 +138,6 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _action(IconData icon, String label, String route) {
-    return Expanded(
-      child: Card(
-        child: InkWell(
-          onTap: () => _go(route),
-          child: SizedBox(
-            height: 86,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: _navy, size: 28),
-                const SizedBox(height: 4),
-                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
         child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _navy)),
@@ -195,14 +174,6 @@ class _DashboardPageState extends State<DashboardPage> {
                     _heading("Sales Overview"),
                     _chart(),
                   ],
-                  _heading("Quick Actions"),
-                  Row(
-                    children: [
-                      _action(Icons.add_home, "Add\nProperty", "/my-properties"),
-                      _action(Icons.people, "My\nLeads", "/my-leads"),
-                      _action(Icons.bar_chart, "Earnings", "/my-earnings"),
-                    ],
-                  ),
                   if (_admin) ...[
                     _heading("Logins"),
                     Row(
