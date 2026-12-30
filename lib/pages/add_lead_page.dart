@@ -65,9 +65,11 @@ class _AddLeadPageState extends State<AddLeadPage> {
   void _message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  Future<void> _pickImage() async {
+    Future<void> _pickImage() async {
+    final source = await _chooseSource();
+    if (source == null) return;
     final x = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, imageQuality: 80);
+        .pickImage(source: source, imageQuality: 80);
     if (x != null && mounted) setState(() => _image = File(x.path));
   }
 
@@ -150,7 +152,26 @@ class _AddLeadPageState extends State<AddLeadPage> {
       ),
     );
   }
-
+    Future<ImageSource?> _chooseSource() {
+    return showDialog<ImageSource>(
+      context: context,
+      builder: (d) => SimpleDialog(
+        title: const Text("Add Photo"),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera),
+            title: const Text("Camera"),
+            onTap: () => Navigator.pop(d, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library),
+            title: const Text("Gallery"),
+            onTap: () => Navigator.pop(d, ImageSource.gallery),
+          ),
+        ],
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final oldImage = "${widget.lead?["image"] ?? ""}";
