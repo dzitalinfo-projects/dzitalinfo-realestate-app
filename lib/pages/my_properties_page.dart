@@ -17,10 +17,12 @@ const Color _teal = Color(0xFF12A8B0);
 String _priceText(dynamic value) {
   final n = num.tryParse("${value ?? ""}".replaceAll(",", ""));
   if (n == null) return "₹ ${value ?? "-"}";
-  String short(num x) => x.toStringAsFixed(2).replaceAll(RegExp(r"\.?0+$"), "");
-  if (n >= 10000000) return "₹ ${short(n / 10000000)} Cr";
-  if (n >= 100000) return "₹ ${short(n / 100000)} Lakh";
-  return "₹ ${n.toInt()}";
+  final s = n.round().toString();
+  if (s.length <= 3) return "₹ $s";
+  final head = s
+      .substring(0, s.length - 3)
+      .replaceAllMapped(RegExp(r"\B(?=(\d{2})+$)"), (_) => ",");
+  return "₹ $head,${s.substring(s.length - 3)}";
 }
 
 class MyPropertiesPage extends StatefulWidget {
@@ -412,13 +414,15 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     );
   }
 
-  Widget _propertyCard(PropertyMap p, {bool showMatches = true}) {
+   Widget _propertyCard(PropertyMap p, {bool showMatches = true}) {
     final matches = showMatches ? _matchesOf(p) : <PropertyMap>[];
-    final title = (p["title"] ?? p["property_name"] ?? "Property").toString();
-    final place = [p["area"], p["location"]].map((x) => (x ?? "").toString()).where((x) => x.isNotEmpty).join(", ");
-    final size = "${p["total_units"] ?? ""} ${p["units_of_measure"] ?? ""}".trim();
-    
-    final rawImg = (p["image1"] ?? "").toString().replaceAll("\\", "/");
+    final title = _field(p, "title", _field(p, "property_name", "Property"));
+    final category = _field(p, "category");
+    final place = [_field(p, "area"), _field(p, "location")].where((x) => x.isNotEmpty).join(", ");
+    final units = _field(p, "total_units").replaceAll(RegExp(r"\.0+$"), "");
+    final size = units.isEmpty ? "" : "$units ${_field(p, "units_of_measure", "sq.ft")}";
+    final bhkSize = [_field(p, "bhk"), size].where((x) => x.isNotEmpty).join(" • ");
+    final rawImg = _field(p, "image1").replaceAll("\\", "/");
     final imgUrl = rawImg.isEmpty
         ? ""
         : rawImg.startsWith("http")
@@ -432,15 +436,6 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
         padding: const EdgeInsets.all(10),
         child: Column(
           children: [
-                        if (showMatches)
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: matches.isEmpty ? null : () => _openMatches(matches),
-                  icon: const Icon(Icons.compare_arrows),
-                  label: Text("${matches.length} Matching properties"),
-                ),
-              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -459,43 +454,49 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      
-                      Text(_priceText(p["price"]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
-                      Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                     Text("${p["category"] ?? ""}", style: const TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w700)),
-                      if (place.isNotEmpty)
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on, size: 15, color: _teal),
-                            const SizedBox(width: 4),
-                            Expanded(child: Text(place, style: const TextStyle(fontSize: 12))),
-                          ],
-                        ),
-                      if (size.isNotEmpty) Text(size, style: const TextStyle(fontSize: 12)),
+                      Text(category.isEmpty ? title : "$title ($category)",
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _navy)),
+                      if (place.isNotEmpty) Text(place, style: const TextStyle(fontSize: 12)),
+                      if (bhkSize.isNotEmpty) Text(bhkSize, style: const TextStyle(fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(_priceText(p["price"]),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: _navy),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: p, imageUrl: imgUrl.isEmpty ? null : imgUrl)),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: _navy),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: p, imageUrl: imgUrl.isEmpty ? null : imgUrl)),
+                    ),
+                    icon: const Icon(Icons.visibility),
+                    label: const Text("View"),
+                  ),
                 ),
-                icon: const Icon(Icons.visibility),
-                label: const Text("View"),
-              ),
+                if (showMatches) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: matches.isEmpty ? null : () => _openMatches(matches),
+                      icon: const Icon(Icons.compare_arrows),
+                      label: Text("Matches (${matches.length})"),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
         final q = _query.trim().toLowerCase();
