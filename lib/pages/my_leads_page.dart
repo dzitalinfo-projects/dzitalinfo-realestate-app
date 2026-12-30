@@ -275,18 +275,30 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       ),
     );
   }
-    List<Map<String, dynamic>> _matchesFor(Map<String, dynamic> r) {
-    const keys = ["City", "Location", "Property type", "Property status", "Budget", "BHK"];
+      List<Map<String, dynamic>> _matchesFor(Map<String, dynamic> r) {
+    final p = r["property"] as Map<String, dynamic>;
+    num? number(dynamic v) => num.tryParse(_safeText(v).replaceAll(",", ""));
+    bool within(dynamic v, num? from, num? to) {
+      if (to == null) return true;
+      final n = number(v);
+      return n != null && (from == null || n >= from) && n <= to;
+    }
+
+    final priceTo = number(p["price_to"]);
+    final keys = ["City", "Location", "Property type", "Property status", "BHK", if (priceTo == null) "Budget"];
     String keyOf(Map<String, dynamic> row) => keys.map((k) {
           final v = _value(row, k);
           return k == "Property status" && v.isEmpty ? "Available" : v;
         }).join("|").toLowerCase();
 
-    final p = r["property"] as Map<String, dynamic>;
     final ownId = _safeText(r["lead"] != null ? p["property_id"] : p["id"]);
     final mine = keyOf(r);
     return _properties
-        .where((x) => _safeText(x["id"]) != ownId && keyOf({"property": x}) == mine)
+        .where((x) =>
+            _safeText(x["id"]) != ownId &&
+            keyOf({"property": x}) == mine &&
+            within(x["price"], number(p["price"]), priceTo) &&
+            within(x["total_units"], number(p["total_units"]), number(p["size_to"])))
         .toList();
   }
 
@@ -498,11 +510,13 @@ class LeadDetailsPage extends StatelessWidget {
           _line("City", "${p["location"] ?? ""}"),
           _line("Area", "${p["area"] ?? ""}"),
           _line("Category", "${p["category"] ?? ""}"),
-          _line("Price", "${p["price"] ?? ""}"),
+          _line("Budget", [p["price"], p["price_to"]].where((v) => "${v ?? ""}".isNotEmpty).join(" - ")),
           if (lead["lead"] != null) ...[
             _line("Mail ID", "${p["email"] ?? ""}"),
+            _line("Cust. location", "${p["customer_location"] ?? ""}"),
+            _line("Cust. district", "${p["customer_district"] ?? ""}"),
             _line("Nearby", "${p["nearby_location"] ?? ""}"),
-            _line("Size", "${p["total_units"] ?? ""}"),
+                        _line("Sq.ft", [p["total_units"], p["size_to"]].where((v) => "${v ?? ""}".isNotEmpty).join(" - ")),
             _line("BHK", "${p["bhk"] ?? ""}"),
             _line("Status", "${p["property_status"] ?? ""}"),
             _line("Description", "${p["description"] ?? ""}"),
