@@ -190,6 +190,16 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       });
     }
 
+    final unique = <String, Map<String, dynamic>>{};
+    for (final r in rows) {
+      final p = r["property"] as Map<String, dynamic>;
+      final phone = _toPhone("${r["mobile"]}");
+      final key = [phone.isEmpty ? r["user_name"] : phone, p["title"], p["category"], p["area"], p["location"]].join("|").toLowerCase();
+      if (r["lead"] != null || !unique.containsKey(key)) unique[key] = r;
+    }
+    rows
+      ..clear()
+      ..addAll(unique.values);
     _allRows = rows;
     final q = _search.trim().toLowerCase();
     return rows.where((r) {
