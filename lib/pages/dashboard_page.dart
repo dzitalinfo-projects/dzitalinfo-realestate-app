@@ -161,7 +161,6 @@ class _DashboardPageState extends State<DashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _stat(Icons.search, "$_allProperties", "Search\nProperties", () => _go("/search-properties")),
-                        if (!_admin)
                           _stat(Icons.home, "$_myProperties", "My\nProperties", () => _go("/my-properties")),
                         _stat(Icons.people, "$_leads", "Leads", () => _go("/my-leads")),
                         if (_admin)
