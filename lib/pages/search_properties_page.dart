@@ -417,10 +417,28 @@ class PropertyDetailsPage extends StatelessWidget {
                 _row(Icons.location_on, "Area: ${_text("area")}"),
                 _row(Icons.near_me, "Nearby: ${_text("nearby_location")}"),
                 _row(Icons.bed, "BHK: ${_text("bhk")}"),
-                _row(Icons.square_foot,
-                    "Sq.ft: ${[_text("total_units"), _text("size_to")].where((v) => v.isNotEmpty).map((v) => v.replaceAll(RegExp(r"\.0+$"), "")).join(" - ")}"),
-                _row(Icons.currency_rupee,
-                    "Budget: ${[_text("price"), _text("price_to")].where((v) => v.isNotEmpty).map(_price).join(" - ")}"),
+                                FutureBuilder<dynamic>(
+                  future: ApiService.get(AppConfig.leadsUrl),
+                  builder: (_, snapshot) {
+                    final res = snapshot.data;
+                    final list = res is List ? res : (res is Map ? res["data"] : null);
+                    var lead = {};
+                    for (final l in (list is List ? list : [])) {
+                      if (l is Map && "${l["property_id"]}" == _text("id") && "${l["source"] ?? ""}".isEmpty) {
+                        lead = l;
+                      }
+                    }
+                    String clean(dynamic v) => "${v ?? ""}".trim().replaceAll(RegExp(r"\.0+$"), "");
+                    final sizes = [_text("total_units"), lead["size_to"]].map(clean).where((v) => v.isNotEmpty).join(" - ");
+                    final budget = [_text("price"), lead["price_to"]].map(clean).where((v) => v.isNotEmpty).map(_price).join(" - ");
+                    return Column(
+                      children: [
+                        _row(Icons.square_foot, "Sq.ft: $sizes"),
+                        _row(Icons.currency_rupee, "Budget: $budget"),
+                      ],
+                    );
+                  },
+                ),
                 _row(Icons.info_outline, "Status: ${_text("property_status")}"),
                 _row(Icons.description,
                     "Description: ${_text("description").isNotEmpty ? _text("description") : _text("fullDesc")}"),
