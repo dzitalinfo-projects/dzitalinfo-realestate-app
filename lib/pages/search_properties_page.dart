@@ -10,15 +10,17 @@ import "../widgets/visit_buttons.dart";
 
 const Color _navy = Color(0xFF062B55);
 const Color _teal = Color(0xFF12A8B0);
-const double _maxPrice = 50000000;
+
 
 String _price(dynamic value) {
   final n = num.tryParse("${value ?? ""}".replaceAll(",", ""));
   if (n == null) return "₹ ${value ?? "-"}";
-  String short(num x) => x.toStringAsFixed(2).replaceAll(RegExp(r"\.?0+$"), "");
-  if (n >= 10000000) return "₹ ${short(n / 10000000)} Cr";
-  if (n >= 100000) return "₹ ${short(n / 100000)} Lakh";
-  return "₹ ${n.toInt()}";
+  final s = n.round().toString();
+  if (s.length <= 3) return "₹ $s";
+  final head = s
+      .substring(0, s.length - 3)
+      .replaceAllMapped(RegExp(r"\B(?=(\d{2})+$)"), (_) => ",");
+  return "₹ $head,${s.substring(s.length - 3)}";
 }
 
 Widget _row(IconData icon, String text) {
@@ -66,7 +68,11 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
   String? _error;
   String _query = "";
   String _category = "All";
-  RangeValues _range = const RangeValues(0, _maxPrice);
+  String _city = "All";
+  String _area = "All";
+  String _status = "All";
+  String _bhk = "All";
+  String _budget = "All";
   List<Map<String, dynamic>> _properties = [];
 
   @override
@@ -110,7 +116,91 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
     if (img.isEmpty) return null;
     return img.startsWith("http") ? img : "${AppConfig.baseUrl}/$img";
   }
+    String _field(Map<String, dynamic> p, String key, [String fallback = ""]) {
+    final s = (p[key] ?? "").toString().trim();
+    return s.isEmpty ? fallback : s;
+  }
 
+    String _budgetOf(Map<String, dynamic> p) {
+    final n = num.tryParse("${p["price"]}".replaceAll(",", ""));
+    if (n == null) return "";
+    if (n < 2500000) return "Below 25 L";
+    if (n < 5000000) return "25 L - 50 L";
+    if (n < 10000000) return "50 L - 1 Cr";
+    return "Above 1 Cr";
+  }
+
+  void _openFilters() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (_, setSheet) {
+          void update(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          Widget box(String label, String value, Iterable<String> options, ValueChanged<String> onChanged) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputDecorator(
+                decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    isDense: true,
+                    value: value,
+                    items: [
+                      for (final o in <String>{"All", ...options.where((o) => o.isNotEmpty), value})
+                        DropdownMenuItem(value: o, child: Text(o)),
+                    ],
+                    onChanged: (v) => update(() => onChanged(v ?? "All")),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  box("City", _city, _properties.map((p) => _field(p, "location")), (v) {
+                    _city = v;
+                    _area = "All";
+                  }),
+                  box(
+                    "Location",
+                    _area,
+                    _properties.where((p) => _city == "All" || _field(p, "location") == _city).map((p) => _field(p, "area")),
+                    (v) => _area = v,
+                  ),
+                  box("Property type", _category, _properties.map((p) => _field(p, "category")), (v) => _category = v),
+                  box("Property status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
+                  box("Budget", _budget, ["Below 25 L", "25 L - 50 L", "50 L - 1 Cr", "Above 1 Cr"], (v) => _budget = v),
+                  box("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () => update(() {
+                          _city = _area = _category = _status = _budget = _bhk = "All";
+                        }),
+                        child: const Text("Clear all"),
+                      ),
+                      FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text("Done")),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
@@ -119,9 +209,12 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
       ...{for (final p in _properties) (p["category"] ?? "").toString().trim()}.where((c) => c.isNotEmpty),
     ];
     final filtered = _properties.where((p) {
+            if (_city != "All" && _field(p, "location") != _city) return false;
+      if (_area != "All" && _field(p, "area") != _area) return false;
+      if (_status != "All" && _field(p, "property_status", "Available") != _status) return false;
+      if (_bhk != "All" && _field(p, "bhk") != _bhk) return false;
       if (_category != "All" && (p["category"] ?? "").toString().trim() != _category) return false;
-      final price = num.tryParse("${p["price"]}".replaceAll(",", ""));
-      if (price != null && (price < _range.start || (_range.end < _maxPrice && price > _range.end))) return false;
+           if (_budget != "All" && _budgetOf(p) != _budget) return false;
       return q.isEmpty ||
           ["title", "location", "area", "nearby_location", "category"].any((k) => (p[k] ?? "").toString().toLowerCase().contains(q));
     }).toList();
@@ -138,35 +231,20 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
               decoration: InputDecoration(
                 hintText: "Search location...",
                 prefixIcon: const Icon(Icons.search),
+                                suffixIcon: IconButton(
+                  icon: Icon(
+                    Icons.tune,
+                    color: [_city, _area, _category, _status, _budget, _bhk].any((v) => v != "All") ? _teal : _navy,
+                  ),
+                  onPressed: _openFilters,
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              "Price Range: ${_price(_range.start)} - ${_price(_range.end)}${_range.end >= _maxPrice ? "+" : ""}",
-              style: const TextStyle(fontWeight: FontWeight.w700, color: _navy),
-            ),
-            RangeSlider(
-              values: _range,
-              max: _maxPrice,
-              divisions: 100,
-              activeColor: _navy,
-              onChanged: (v) => setState(() => _range = v),
-            ),
-            Row(
-              children: [
-                const Expanded(child: Text("Property Type", style: TextStyle(fontWeight: FontWeight.w700, color: _navy))),
-                DropdownButton<String>(
-                  value: categories.contains(_category) ? _category : "All",
-                  items: [for (final c in categories) DropdownMenuItem(value: c, child: Text(c))],
-                  onChanged: (v) => setState(() => _category = v ?? "All"),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
+                        const SizedBox(height: 12),
             if (_loading)
               const Center(child: CircularProgressIndicator())
             else if (_error != null)
@@ -183,8 +261,12 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
 
   Widget _propertyCard(Map<String, dynamic> p) {
     final imageUrl = _buildImageUrl(p);
-    final place = [p["area"], p["location"]].map((x) => (x ?? "").toString()).where((x) => x.isNotEmpty).join(", ");
-    final size = "${p["total_units"] ?? ""} ${p["units_of_measure"] ?? ""}".trim();
+    final title = _field(p, "title", "Property");
+    final category = _field(p, "category");
+    final place = [_field(p, "area"), _field(p, "location")].where((x) => x.isNotEmpty).join(", ");
+    final units = _field(p, "total_units").replaceAll(RegExp(r"\.0+$"), "");
+    final size = units.isEmpty ? "" : "$units ${_field(p, "units_of_measure", "sq.ft")}";
+    final bhkSize = [_field(p, "bhk"), size].where((x) => x.isNotEmpty).join(" • ");
 
     return Card(
       color: Colors.white,
@@ -216,13 +298,17 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_price(p["price"]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
-                                        Text("${p["title"] ?? "Property"}", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    Text("${p["category"] ?? ""}", style: const TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w600)),
-                    _row(Icons.location_on, place),
+                    Text(category.isEmpty ? title : "$title ($category)",
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _navy)),
+                    if (place.isNotEmpty) Text(place, style: const TextStyle(fontSize: 12)),
+                    if (bhkSize.isNotEmpty) Text(bhkSize, style: const TextStyle(fontSize: 12)),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        Expanded(child: Text(size, style: const TextStyle(fontSize: 12))),
+                        Expanded(
+                          child: Text(_price(p["price"]),
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
+                        ),
                         const CircleAvatar(
                           radius: 12,
                           backgroundColor: _navy,
@@ -242,9 +328,10 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
 }
 
 class PropertyDetailsPage extends StatelessWidget {
-  final Map<String, dynamic> property;
+    final Map<String, dynamic> property;
   final String? imageUrl;
-  const PropertyDetailsPage({super.key, required this.property, this.imageUrl});
+  final bool showVisits;
+  const PropertyDetailsPage({super.key, required this.property, this.imageUrl, this.showVisits = true});
 
   String _text(String key) => (property[key] ?? "").toString().trim();
 
@@ -325,15 +412,36 @@ class PropertyDetailsPage extends StatelessWidget {
               children: [
                 Text(_price(property["price"]), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _navy)),
                 Text(_text("title"), style: heading),
-                _row(Icons.location_on, "${_text("area")} ${_text("location")}"),
-                _row(Icons.near_me, _text("nearby_location")),
-                _row(Icons.square_foot, "${_text("total_units")} ${_text("units_of_measure")}"),
-                _row(Icons.category, _text("category")),
-                if (_text("description").isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  const Text("About Property", style: heading),
-                  Text(_text("description")),
-                ],
+                                _row(Icons.category, "Category: ${_text("category")}"),
+                _row(Icons.location_city, "City: ${_text("location")}"),
+                _row(Icons.location_on, "Area: ${_text("area")}"),
+                _row(Icons.near_me, "Nearby: ${_text("nearby_location")}"),
+                _row(Icons.bed, "BHK: ${_text("bhk")}"),
+                                FutureBuilder<dynamic>(
+                  future: ApiService.get(AppConfig.leadsUrl),
+                  builder: (_, snapshot) {
+                    final res = snapshot.data;
+                    final list = res is List ? res : (res is Map ? res["data"] : null);
+                    var lead = {};
+                    for (final l in (list is List ? list : [])) {
+                      if (l is Map && "${l["property_id"]}" == _text("id") && "${l["source"] ?? ""}".isEmpty) {
+                        lead = l;
+                      }
+                    }
+                    String clean(dynamic v) => "${v ?? ""}".trim().replaceAll(RegExp(r"\.0+$"), "");
+                    final sizes = [_text("total_units"), lead["size_to"] ?? _text("size_to")].map(clean).where((v) => v.isNotEmpty).join(" - ");
+                    final budget = [_text("price"), lead["price_to"] ?? _text("price_to")].map(clean).where((v) => v.isNotEmpty).map(_price).join(" - ");
+                    return Column(
+                      children: [
+                        _row(Icons.square_foot, "Sq.ft: $sizes"),
+                        _row(Icons.currency_rupee, "Budget: $budget"),
+                      ],
+                    );
+                  },
+                ),
+                _row(Icons.info_outline, "Status: ${_text("property_status")}"),
+                _row(Icons.description,
+                    "Description: ${_text("description").isNotEmpty ? _text("description") : _text("fullDesc")}"),
                 const SizedBox(height: 10),
                 const Text("Owner Details", style: heading),
                 _row(Icons.person, _text("uploaded_by")),
@@ -358,7 +466,7 @@ class PropertyDetailsPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                VisitButtons(property: property),
+                                if (showVisits) VisitButtons(property: property),
               ],
             ),
           ),

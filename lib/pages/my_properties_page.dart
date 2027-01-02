@@ -17,10 +17,12 @@ const Color _teal = Color(0xFF12A8B0);
 String _priceText(dynamic value) {
   final n = num.tryParse("${value ?? ""}".replaceAll(",", ""));
   if (n == null) return "₹ ${value ?? "-"}";
-  String short(num x) => x.toStringAsFixed(2).replaceAll(RegExp(r"\.?0+$"), "");
-  if (n >= 10000000) return "₹ ${short(n / 10000000)} Cr";
-  if (n >= 100000) return "₹ ${short(n / 100000)} Lakh";
-  return "₹ ${n.toInt()}";
+  final s = n.round().toString();
+  if (s.length <= 3) return "₹ $s";
+  final head = s
+      .substring(0, s.length - 3)
+      .replaceAllMapped(RegExp(r"\B(?=(\d{2})+$)"), (_) => ",");
+  return "₹ $head,${s.substring(s.length - 3)}";
 }
 
 class MyPropertiesPage extends StatefulWidget {
@@ -37,6 +39,14 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
   String _mobile = "";
   String _role = "user";
   final List<PropertyMap> _properties = [];
+    final List<PropertyMap> _all = [];
+    String _query = "";
+  String _category = "All";
+  String _city = "All";
+  String _area = "All";
+  String _status = "All";
+  String _bhk = "All";
+  String _budget = "All";
 
   @override
   void initState() {
@@ -85,6 +95,9 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
         _properties
           ..clear()
           ..addAll(mine);
+                  _all
+          ..clear()
+          ..addAll(all);
       });
     } catch (e) {
       if (!mounted) return;
@@ -103,6 +116,8 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     final nearbyCtrl = TextEditingController();
     final sizeCtrl = TextEditingController();
     String category = "Plots";
+        String bhk = "";
+    String propertyStatus = "Available";
     File? pickedImage;
     bool saving = false;
 
@@ -152,6 +167,8 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
           ..fields["size"] = sizeCtrl.text.trim()
           ..fields["price"] = priceCtrl.text.trim()
           ..fields["description"] = descCtrl.text.trim()
+          ..fields["bhk"] = category == "Plots" ? "" : bhk
+          ..fields["property_status"] = propertyStatus
           ..fields["uploaded_by"] = _username.isNotEmpty ? _username : _mobile;
 
         req.files.add(await http.MultipartFile.fromPath("image1", pickedImage!.path));
@@ -236,6 +253,25 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                           onChanged: (v) => setSheetState(() => category = v ?? "Plots"),
                         ),
                         const SizedBox(height: 10),
+                                                for (final d in [
+                          ("BHK", bhk, ["", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"]),
+                          ("Property status", propertyStatus, ["Available", "Booked", "Sold"]),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: DropdownButtonFormField<String>(
+                              value: d.$2,
+                              decoration: InputDecoration(labelText: d.$1, border: const OutlineInputBorder()),
+                              items: [for (final o in d.$3) DropdownMenuItem(value: o, child: Text(o.isEmpty ? "None" : o))],
+                              onChanged: (v) => setSheetState(() {
+                                if (d.$1 == "BHK") {
+                                  bhk = v ?? "";
+                                } else {
+                                  propertyStatus = v ?? "Available";
+                                }
+                              }),
+                            ),
+                          ),
                         field(descCtrl, "Description", lines: 2),
                         OutlinedButton.icon(
                           onPressed: saving ? null : () => pickImage(setSheetState),
@@ -260,14 +296,133 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
       ),
     );
   }
+    String _field(PropertyMap p, String key, [String fallback = ""]) {
+    final s = (p[key] ?? "").toString().trim();
+    return s.isEmpty ? fallback : s;
+  }
 
-  Widget _propertyCard(PropertyMap p) {
-    final title = (p["title"] ?? p["property_name"] ?? "Property").toString();
-    final place = [p["area"], p["location"]].map((x) => (x ?? "").toString()).where((x) => x.isNotEmpty).join(", ");
-    final size = "${p["total_units"] ?? ""} ${p["units_of_measure"] ?? ""}".trim();
-    final status = (p["status"] ?? "Active").toString();
-    final pending = status.toLowerCase() == "pending";
-    final rawImg = (p["image1"] ?? "").toString().replaceAll("\\", "/");
+  String _budgetOf(PropertyMap p) {
+    final n = num.tryParse("${p["price"]}".replaceAll(",", ""));
+    if (n == null) return "";
+    if (n < 2500000) return "Below 25 L";
+    if (n < 5000000) return "25 L - 50 L";
+    if (n < 10000000) return "50 L - 1 Cr";
+    return "Above 1 Cr";
+  }
+
+  void _openFilters() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (_, setSheet) {
+          void update(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          Widget box(String label, String value, Iterable<String> options, ValueChanged<String> onChanged) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputDecorator(
+                decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    isDense: true,
+                    value: value,
+                    items: [
+                      for (final o in <String>{"All", ...options.where((o) => o.isNotEmpty), value})
+                        DropdownMenuItem(value: o, child: Text(o)),
+                    ],
+                    onChanged: (v) => update(() => onChanged(v ?? "All")),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  box("City", _city, _properties.map((p) => _field(p, "location")), (v) {
+                    _city = v;
+                    _area = "All";
+                  }),
+                  box(
+                    "Location",
+                    _area,
+                    _properties.where((p) => _city == "All" || _field(p, "location") == _city).map((p) => _field(p, "area")),
+                    (v) => _area = v,
+                  ),
+                  box("Property type", _category, _properties.map((p) => _field(p, "category")), (v) => _category = v),
+                  box("Property status", _status, ["Available", "Booked", "Sold"], (v) => _status = v),
+                  box("Budget", _budget, ["Below 25 L", "25 L - 50 L", "50 L - 1 Cr", "Above 1 Cr"], (v) => _budget = v),
+                  box("BHK", _bhk, ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"], (v) => _bhk = v),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () => update(() {
+                          _city = _area = _category = _status = _budget = _bhk = "All";
+                        }),
+                        child: const Text("Clear all"),
+                      ),
+                      FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text("Done")),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+    List<PropertyMap> _matchesOf(PropertyMap p) {
+    String key(PropertyMap x) => [
+          _field(x, "location"),
+          _field(x, "area"),
+          _field(x, "category"),
+          _field(x, "property_status", "Available"),
+          _budgetOf(x),
+          _field(x, "bhk"),
+        ].join("|").toLowerCase();
+    final mine = key(p);
+        return _properties
+        .where((x) =>
+            "${x["id"]}" != "${p["id"]}" &&
+            
+            key(x) == mine)
+        .toList();
+  }
+
+  void _openMatches(List<PropertyMap> matches) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text("Matching properties (${matches.length})")),
+          body: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [for (final m in matches) _propertyCard(m, showMatches: false)],
+          ),
+        ),
+      ),
+    );
+  }
+
+   Widget _propertyCard(PropertyMap p, {bool showMatches = true}) {
+    final matches = showMatches ? _matchesOf(p) : <PropertyMap>[];
+    final title = _field(p, "title", _field(p, "property_name", "Property"));
+    final category = _field(p, "category");
+    final place = [_field(p, "area"), _field(p, "location")].where((x) => x.isNotEmpty).join(", ");
+    final units = _field(p, "total_units").replaceAll(RegExp(r"\.0+$"), "");
+    final size = units.isEmpty ? "" : "$units ${_field(p, "units_of_measure", "sq.ft")}";
+    final bhkSize = [_field(p, "bhk"), size].where((x) => x.isNotEmpty).join(" • ");
+    final rawImg = _field(p, "image1").replaceAll("\\", "/");
     final imgUrl = rawImg.isEmpty
         ? ""
         : rawImg.startsWith("http")
@@ -284,14 +439,50 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    imgUrl,
-                    width: 120,
-                    height: 95,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(width: 120, height: 95, color: Colors.black12, child: const Icon(Icons.home)),
+                                GestureDetector(
+                  onTap: imgUrl.isEmpty
+                      ? null
+                      : () => showDialog(
+                            context: context,
+                            builder: (ctx) => Dialog(
+                              insetPadding: const EdgeInsets.all(12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () => Navigator.pop(ctx),
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: InteractiveViewer(
+                                      maxScale: 5,
+                                      child: Image.network(imgUrl,
+                                          errorBuilder: (_, __, ___) => const Padding(
+                                              padding: EdgeInsets.all(32), child: Text("No Image"))),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(
+                      imgUrl,
+                      width: 120,
+                      height: 95,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 120,
+                        height: 95,
+                        color: Colors.black12,
+                        alignment: Alignment.center,
+                        child: const Text("No Image", style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -299,74 +490,86 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: pending ? Colors.orange : Colors.green,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            pending ? "Pending" : "Active",
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                      Text(_priceText(p["price"]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
-                      Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                     Text("${p["category"] ?? ""}", style: const TextStyle(fontSize: 12, color: _teal, fontWeight: FontWeight.w700)),
-                      if (place.isNotEmpty)
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on, size: 15, color: _teal),
-                            const SizedBox(width: 4),
-                            Expanded(child: Text(place, style: const TextStyle(fontSize: 12))),
-                          ],
-                        ),
-                      if (size.isNotEmpty) Text(size, style: const TextStyle(fontSize: 12)),
+                      Text(category.isEmpty ? title : "$title ($category)",
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _navy)),
+                      if (place.isNotEmpty) Text(place, style: const TextStyle(fontSize: 12)),
+                      if (bhkSize.isNotEmpty) Text(bhkSize, style: const TextStyle(fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(_priceText(p["price"]),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _navy)),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: _navy),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: p, imageUrl: imgUrl.isEmpty ? null : imgUrl)),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: _navy),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => PropertyDetailsPage(property: p, imageUrl: imgUrl.isEmpty ? null : imgUrl, showVisits: false)),
+                    ),
+                    icon: const Icon(Icons.visibility),
+                    label: const Text("View"),
+                  ),
                 ),
-                icon: const Icon(Icons.visibility),
-                label: const Text("View"),
-              ),
+                if (showMatches) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: matches.isEmpty ? null : () => _openMatches(matches),
+                      icon: const Icon(Icons.compare_arrows),
+                      label: Text("Matches (${matches.length})"),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
+        final q = _query.trim().toLowerCase();
+    final filtered = _properties.where((p) {
+      if (_city != "All" && _field(p, "location") != _city) return false;
+      if (_area != "All" && _field(p, "area") != _area) return false;
+      if (_category != "All" && _field(p, "category") != _category) return false;
+      if (_status != "All" && _field(p, "property_status", "Available") != _status) return false;
+      if (_budget != "All" && _budgetOf(p) != _budget) return false;
+      if (_bhk != "All" && _field(p, "bhk") != _bhk) return false;
+      return q.isEmpty ||
+          ["title", "location", "area", "nearby_location", "category"].any((k) => _field(p, k).toLowerCase().contains(q));
+    }).toList();
     return AppShell(
       title: "My Properties",
       body: RefreshIndicator(
         onRefresh: _loadMyProperties,
         child: ListView(
           padding: const EdgeInsets.all(12),
-          children: [
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                    children: [
+            TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: "Search property, location...",
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    Icons.tune,
+                    color: [_city, _area, _category, _status, _budget, _bhk].any((v) => v != "All") ? _teal : _navy,
+                  ),
+                  onPressed: _openFilters,
+                ),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onPressed: _openAddPropertySheet,
-              icon: const Icon(Icons.add_home),
-              label: const Text("Add New Property", style: TextStyle(fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 12),
             if (_loading)
@@ -375,8 +578,10 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
               Center(child: Text("Error: $_error"))
             else if (_properties.isEmpty)
               const Center(child: Text("No properties uploaded yet."))
+            else if (filtered.isEmpty)
+              const Center(child: Text("No matching properties found."))
             else
-              for (final p in _properties) _propertyCard(p),
+              for (final p in filtered) _propertyCard(p),
           ],
         ),
       ),

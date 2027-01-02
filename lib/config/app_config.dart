@@ -33,6 +33,7 @@ class AppConfig {
   static const String myEarningsUrl = "$baseUrl/customer_commissions.php";
   static const String paymentsUrl = "$baseUrl/payments.php";
   static const String visitsUrl = "$baseUrl/visits.php";
+  static const String leadsUrl = "$baseUrl/leads.php";
   static const String locationsUrl = "$baseUrl/locations.php";
   static const String categoriesUrl = "$baseUrl/categories.php";
 
